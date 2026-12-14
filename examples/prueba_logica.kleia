@@ -1,0 +1,14 @@
+programa Logica8086 {
+    entero a = 17;
+    entero b = 5;
+    entero resto = a % b;
+    logico prueba = (a > b) && !(b == 0);
+    mostrar("Resto: " + aCadena(resto));
+    si (prueba) {
+        mostrar("Logica correcta");
+    }
+    mientras (verdadero) {
+        mostrar("Una vez");
+        romper;
+    }
+}

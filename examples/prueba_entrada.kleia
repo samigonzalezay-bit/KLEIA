@@ -1,0 +1,5 @@
+programa Entrada8086 {
+    entero n = leerEntero("Numero:");
+    entero doble = n * 2;
+    mostrar("Doble: " + aCadena(doble));
+}

@@ -1,0 +1,131 @@
+programa Cobertura {
+    constante entero LIMITE = 5;
+    constante alfabeto BINARIO = {'0', '1'};
+    entero cantidad;
+    cantidad = leerEntero("Cantidad:");
+    real media = 8.5;
+    real convertido = aReal(cantidad);
+    logico listo = verdadero;
+    simbolo letra = 'ñ';
+    simbolo cohete = '🚀';
+    cadena texto = "Línea\ncon tabulacion\t y comilla \"";
+    arreglo<entero> conteos = [0, 0, 0];
+    lista<cadena> pruebas = ["0", "01"];
+    conjunto<simbolo> letras = {'a', 'b'};
+    mapa<cadena, entero> visitas = {"q0": 0, "q1": 1};
+    mapa<estado, mapa<cadena, conjunto<estado>>> T;
+    pila<estado> pendientes = pila();
+    cola<cadena> entradas = cola();
+    pruebas.agregar("111");
+    pruebas.eliminarEn(0);
+    cadena primera = pruebas[0];
+    pruebas[1] = "10";
+    visitas["q0"] = visitas["q0"] + 1;
+    logico existe = visitas.contieneClave("q0");
+    letras.agregar('c');
+    letras.eliminar('b');
+    logico contiene = letras.contiene('a');
+    alfabeto A = {'a', 'b'};
+    alfabeto B = {'b', 'c'};
+    alfabeto unido = union(A, B);
+    alfabeto comun = interseccion(A, B);
+    alfabeto distinto = diferencia(A, B);
+    er TerminaEnUno {
+        alfabeto: BINARIO;
+        patron: ('0' | '1')* '1' | epsilon | vacio;
+    }
+    afd FinalUno {
+        alfabeto: BINARIO;
+        estados: {q0, q1};
+        inicial: q0;
+        finales: {q1};
+        transiciones {
+            q0 con '0' -> q0;
+            q0 con '1' -> q1;
+            q1 con '0' -> q0;
+            q1 con '1' -> q1;
+        }
+    }
+    afnd ContieneUno {
+        alfabeto: BINARIO;
+        estados: {p0, p1};
+        inicial: p0;
+        finales: {p1};
+        transiciones {
+            p0 con '0' -> {p0};
+            p0 con '1' -> {p0, p1};
+            p0 con epsilon -> {};
+            p1 con '0' -> {p1};
+            p1 con '1' -> {p1};
+        }
+    }
+    gramatica Pares {
+        terminales: {'a', 'b'};
+        no_terminales: {S};
+        inicio: S;
+        producciones {
+            S -> 'a' S 'b' | epsilon;
+        }
+    }
+    funcion acepta(afd modelo, cadena entrada) -> logico {
+        resultado prueba = evaluar(modelo, entrada);
+        retornar prueba.aceptada;
+    }
+    funcion anunciar(cadena mensaje) -> vacio {
+        mostrar(mensaje);
+        retornar;
+    }
+    funcion contarAceptadas(afd modelo, lista<cadena> entradas) -> entero {
+        entero total = 0;
+        para cada entrada en entradas {
+            si (acepta(modelo, entrada)) { total = total + 1; }
+        }
+        retornar total;
+    }
+    estado q = FinalUno.q0;
+    pendientes.apilar(q);
+    estado cima = pendientes.cima();
+    estado ultimo = pendientes.desapilar();
+    logico vacia = pendientes.estaVacia();
+    entradas.encolar("101");
+    cadena frente = entradas.frente();
+    cadena salida = entradas.desencolar();
+    entero i = 0;
+    mientras (i < LIMITE) {
+        i = i + 1;
+        si (i == 2) { continuar; }
+        si (i == 4) { romper; } sino { mostrar(i); }
+    }
+    repetir (3) { mostrar("Práctica"); }
+    para cada entrada en pruebas { mostrar(entrada); }
+    segun (cantidad) {
+        caso -1 { mostrar("Negativo"); }
+        caso 0 { mostrar("Cero"); }
+        defecto { mostrar("Otro"); }
+    }
+    resultado r = evaluar(FinalUno, "101");
+    explicar(r);
+    dibujar(FinalUno);
+    lista<cadena> ejemplos = generar(Pares, 4);
+    logico coincide = coincideCon(TerminaEnUno, "101");
+    afnd convertidoAFND = aAFND(TerminaEnUno);
+    afd convertidoAFD = aAFD(ContieneUno);
+    afd minimo = minimizar(FinalUno);
+    alfabeto capturado = leerAlfabeto("Alfabeto:");
+    conjunto<estado> Q = leerEstados("Estados:");
+    estado inicialElegido = leerEstado("Inicial:", Q);
+    conjunto<estado> F = leerFinales("Finales:", Q);
+    mapa<estado, mapa<simbolo, estado>> trans = leerTransiciones(capturado, Q);
+    afd nuevo = crearAFD(capturado, Q, inicialElegido, F, trans);
+    mapa<estado, mapa<cadena, conjunto<estado>>> tn = leerTransicionesAFND(capturado, Q);
+    afnd nuevoNoDeterminista = crearAFND(capturado, Q, inicialElegido, F, tn);
+    logico pertenece = perteneceAlAlfabeto("101", BINARIO);
+    real numero = leerReal("Real:");
+    logico respuesta = leerLogico("Logico:");
+    cadena usuario = leer("Entrada:");
+    entero truncado = aEntero(numero);
+    mostrar("Total: " + aCadena(truncado));
+    // Este archivo pasa el analisis estatico; no constituye una prueba de ejecucion.
+    /* Comentario de
+       varias lineas. */
+}

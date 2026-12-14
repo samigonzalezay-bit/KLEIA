@@ -1,0 +1,5 @@
+programa ErrorTipos {
+    entero edad = "veinte";
+    logico activo = 1;
+    real valor = 3;
+}

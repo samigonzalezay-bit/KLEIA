@@ -1,0 +1,25 @@
+programa RegistroAsistencia {
+
+    constante entero DIAS_TOTALES = 30;
+    entero asistencias = 25;
+    entero faltas = 5;
+    entero contador = 1;
+    cadena alumno = "Carlos Garcia";
+
+    mostrar("Alumno en revision: " + alumno);
+
+    mientras (contador <= DIAS_TOTALES) {
+        si (contador <= asistencias) {
+            mostrar("Dia " + contador + ": Presente");
+        } sino {
+            // ERROR LÉXICO EN LA LÍNEA SIGUIENTE:
+            // El símbolo '$' no forma parte del alfabeto léxico de KLEIA
+            entero sancion = #50;
+            mostrar("Dia " + contador + ": Falta registrada");
+        }
+
+        contador = contador + 1;
+    }
+
+    mostrar("Revision de asistencia concluida.");
+}

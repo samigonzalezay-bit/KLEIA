@@ -1,0 +1,7 @@
+programa ErrorFunciones {
+    funcion sumar(entero a, entero b) -> entero {
+        si (a > b) { retornar a; }
+    }
+    entero respuesta = sumar("uno");
+    romper;
+}

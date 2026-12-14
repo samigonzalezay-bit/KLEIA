@@ -1,0 +1,20 @@
+programa Condicional8086 {
+    entero nota = 15;
+    logico aprobado = nota >= 10;
+    si (aprobado) {
+        mostrar("Aprobado");
+    } sino {
+        mostrar("Reprobado");
+    }
+    segun (nota) {
+        caso 15 {
+            mostrar("Quince");
+        }
+        caso 10 {
+            mostrar("Diez");
+        }
+        defecto {
+            mostrar("Otro valor");
+        }
+    }
+}

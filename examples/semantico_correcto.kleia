@@ -1,0 +1,13 @@
+programa SemanticoCorrecto {
+    constante entero LIMITE = 3;
+    funcion doble(entero numero) -> entero {
+        retornar numero * 2;
+    }
+    lista<entero> valores = [1, 2, 3];
+    entero total = 0;
+    para cada valor en valores {
+        total = total + doble(valor);
+    }
+    real promedio = aReal(total) / aReal(LIMITE);
+    mostrar("Promedio: " + aCadena(promedio));
+}

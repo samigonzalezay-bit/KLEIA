@@ -1,0 +1,89 @@
+Programa ::= <PROGRAMA> <ID> <LLAVE_IZQ> ( Elemento )* <LLAVE_DER> <EOF>
+
+Elemento ::= Funcion | ModeloER | ModeloAFD | ModeloAFND | ModeloGramatica | Sentencia
+
+Bloque ::= <LLAVE_IZQ> ( Sentencia )* <LLAVE_DER>
+
+Sentencia ::= Declaracion | Si | Mientras | Repetir | ParaCada | Segun | <RETORNAR> [ Expresion ] <PUNTO_COMA> | <ROMPER> <PUNTO_COMA> | <CONTINUAR> <PUNTO_COMA> | Asignacion | LlamadaSentencia
+
+Declaracion ::= <CONSTANTE> Tipo <ID> <ASIGNAR> Expresion <PUNTO_COMA> | Tipo <ID> [ <ASIGNAR> Expresion ] <PUNTO_COMA>
+
+Tipo ::= TipoSimple | ( <ARREGLO> | <LISTA> | <CONJUNTO> | <PILA> | <COLA> ) <MENOR> Tipo <MAYOR> | <MAPA> <MENOR> Tipo <COMA> Tipo <MAYOR>
+
+TipoSimple ::= <ENTERO> | <REAL> | <LOGICO> | <SIMBOLO> | <CADENA> | <ALFABETO> | <ESTADO> | <ER> | <AFD> | <AFND> | <GRAMATICA> | <RESULTADO>
+
+Funcion ::= <FUNCION> <ID> <PAR_IZQ> [ Parametros ] <PAR_DER> <FLECHA> ( Tipo | <VACIO> ) Bloque
+
+Parametros ::= Tipo <ID> ( <COMA> Tipo <ID> )*
+
+Destino ::= <ID> ( <COR_IZQ> Expresion <COR_DER> | <PUNTO> <ID> )*
+
+Asignacion ::= Destino <ASIGNAR> Expresion <PUNTO_COMA>
+
+LlamadaSentencia ::= ( <ID> | <PILA> | <COLA> ) ( <PUNTO> <ID> | <COR_IZQ> Expresion <COR_DER> )* Argumentos ( <PUNTO> <ID> Argumentos )* <PUNTO_COMA>
+
+Si ::= <SI> <PAR_IZQ> Expresion <PAR_DER> Bloque [ <SINO> Bloque ]
+
+Mientras ::= <MIENTRAS> <PAR_IZQ> Expresion <PAR_DER> Bloque
+
+Repetir ::= <REPETIR> <PAR_IZQ> Expresion <PAR_DER> Bloque
+
+ParaCada ::= <PARA> <CADA> <ID> <EN> Expresion Bloque
+
+Segun ::= <SEGUN> <PAR_IZQ> Expresion <PAR_DER> <LLAVE_IZQ> ( <CASO> LiteralCaso Bloque )+ [ <DEFECTO> Bloque ] <LLAVE_DER>
+
+LiteralCaso ::= [ <MENOS> ] ( <NUM_ENTERO> | <NUM_REAL> ) | <LIT_SIMBOLO> | <LIT_CADENA> | <VERDADERO> | <FALSO>
+
+Expresion ::= Disyuncion
+
+Disyuncion ::= Conjuncion ( <O> Conjuncion )*
+
+Conjuncion ::= Comparacion ( <Y> Comparacion )*
+
+Comparacion ::= Suma [ ( <IGUAL> | <DISTINTO> | <MENOR> | <MENOR_IGUAL> | <MAYOR> | <MAYOR_IGUAL> ) Suma ]
+
+Suma ::= Producto ( ( <MAS> | <MENOS> ) Producto )*
+
+Producto ::= Unaria ( ( <POR> | <DIVIDIR> | <MODULO> ) Unaria )*
+
+Unaria ::= ( <NO> | <MAS> | <MENOS> ) Unaria | Postfija
+
+Postfija ::= Primaria ( Argumentos | <COR_IZQ> Expresion <COR_DER> | <PUNTO> <ID> )*
+
+Primaria ::= <NUM_ENTERO> | <NUM_REAL> | <LIT_SIMBOLO> | <LIT_CADENA> | <VERDADERO> | <FALSO> | <ID> | <PILA> Argumentos | <COLA> Argumentos | <PAR_IZQ> Expresion <PAR_DER> | <COR_IZQ> [ Expresion ( <COMA> Expresion )* ] <COR_DER> | LiteralLlaves
+
+Argumentos ::= <PAR_IZQ> [ Expresion ( <COMA> Expresion )* ] <PAR_DER>
+
+LiteralLlaves ::= <LLAVE_IZQ> [ Expresion ColaLiteralLlaves ] <LLAVE_DER>
+
+ColaLiteralLlaves ::= <DOS_PUNTOS> Expresion ( <COMA> Expresion <DOS_PUNTOS> Expresion )* | ( <COMA> Expresion )*
+
+ModeloER ::= <ER> <ID> <LLAVE_IZQ> <ALFABETO> <DOS_PUNTOS> <ID> <PUNTO_COMA> <PATRON> <DOS_PUNTOS> Regex <PUNTO_COMA> <LLAVE_DER>
+
+Regex ::= RegexConcat ( <ALTERNATIVA> RegexConcat )*
+
+RegexConcat ::= ( RegexCierre )+
+
+RegexCierre ::= RegexAtomo [ <POR> ]
+
+RegexAtomo ::= <LIT_SIMBOLO> | <EPSILON> | <VACIO> | <PAR_IZQ> Regex <PAR_DER>
+
+CabeceraAutomata ::= <ALFABETO> <DOS_PUNTOS> <ID> <PUNTO_COMA> <ESTADOS> <DOS_PUNTOS> ConjuntoIDs <PUNTO_COMA> <INICIAL> <DOS_PUNTOS> <ID> <PUNTO_COMA> <FINALES> <DOS_PUNTOS> ConjuntoIDs <PUNTO_COMA>
+
+ConjuntoIDs ::= <LLAVE_IZQ> [ <ID> ( <COMA> <ID> )* ] <LLAVE_DER>
+
+ConjuntoSimbolos ::= <LLAVE_IZQ> [ <LIT_SIMBOLO> ( <COMA> <LIT_SIMBOLO> )* ] <LLAVE_DER>
+
+ModeloAFD ::= <AFD> <ID> <LLAVE_IZQ> CabeceraAutomata <TRANSICIONES> <LLAVE_IZQ> ( TransicionAFD )* <LLAVE_DER> <LLAVE_DER>
+
+TransicionAFD ::= <ID> <CON> <LIT_SIMBOLO> <FLECHA> <ID> <PUNTO_COMA>
+
+ModeloAFND ::= <AFND> <ID> <LLAVE_IZQ> CabeceraAutomata <TRANSICIONES> <LLAVE_IZQ> ( TransicionAFND )* <LLAVE_DER> <LLAVE_DER>
+
+TransicionAFND ::= <ID> <CON> ( <LIT_SIMBOLO> | <EPSILON> ) <FLECHA> ConjuntoIDs <PUNTO_COMA>
+
+ModeloGramatica ::= <GRAMATICA> <ID> <LLAVE_IZQ> <TERMINALES> <DOS_PUNTOS> ConjuntoSimbolos <PUNTO_COMA> <NO_TERMINALES> <DOS_PUNTOS> ConjuntoIDs <PUNTO_COMA> <INICIO> <DOS_PUNTOS> <ID> <PUNTO_COMA> <PRODUCCIONES> <LLAVE_IZQ> ( ProduccionModelo )+ <LLAVE_DER> <LLAVE_DER>
+
+ProduccionModelo ::= <ID> <FLECHA> AlternativaModelo ( <ALTERNATIVA> AlternativaModelo )* <PUNTO_COMA>
+
+AlternativaModelo ::= <EPSILON> | ( <LIT_SIMBOLO> | <ID> )+

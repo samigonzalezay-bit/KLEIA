@@ -1,0 +1,8 @@
+programa ErrorAmbitos {
+    entero dato;
+    mostrar(dato);
+    si (verdadero) { entero local = 2; }
+    mostrar(local);
+    constante entero LIMITE = 3;
+    LIMITE = 4;
+}

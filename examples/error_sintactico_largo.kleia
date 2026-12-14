@@ -1,0 +1,28 @@
+programa EvaluacionGrupo {
+
+    constante entero NOTA_MINIMA = 70;
+    entero contadorAprobados = 0;
+    entero contadorReprobados = 0;
+    entero nota1 = 85;
+    entero nota2 = 65;
+    entero nota3 = 90;
+
+    funcion dictaminar(entero calificacion) -> vacio {
+        si (calificacion >= NOTA_MINIMA) {
+            mostrar("Resultado: Aprobado con " + calificacion);
+            
+            // ERROR SINTÁCTICO EN LA LÍNEA SIGUIENTE:
+            // Falta el punto y coma ';' al final de la asignación
+            contadorAprobados = contadorAprobados + 1
+        } sino {
+            mostrar("Resultado: Reprobado con " + calificacion);
+            contadorReprobados = contadorReprobados + 1;
+        }
+    }
+
+    dictaminar(nota1);
+    dictaminar(nota2);
+    dictaminar(nota3);
+
+    mostrar("Total aprobados: " + contadorAprobados);
+}

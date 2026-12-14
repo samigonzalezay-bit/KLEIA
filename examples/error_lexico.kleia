@@ -1,0 +1,3 @@
+programa ErrorLexico {
+    simbolo letra = 'ab';
+}

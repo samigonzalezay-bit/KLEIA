@@ -1,0 +1,29 @@
+programa ControlAlmacen {
+
+    constante entero CAPACIDAD_MAXIMA = 500;
+    cadena categoria = "Electronicos";
+    entero stockActual = 150;
+    logico reabastecimientoPendiente = falso;
+
+    funcion reabastecer(entero cantidadEntrante) -> vacio {
+        entero stockTotal = stockActual + cantidadEntrante;
+
+        si (stockTotal > CAPACIDAD_MAXIMA) {
+            mostrar("Advertencia: Se supera la capacidad del almacen.");
+            reabastecimientoPendiente = verdadero;
+            
+            // ERROR SEMÁNTICO EN LA LÍNEA SIGUIENTE:
+            // stockTotal es entero, pero se le intenta asignar una cadena
+            stockTotal = "LOTE_COMPLETO"; 
+        } sino {
+            stockActual = stockTotal;
+            mostrar("Stock actualizado a: " + stockActual);
+        }
+    }
+
+    mostrar("Categoria de inventario: " + categoria);
+    mostrar("Stock inicial: " + stockActual);
+
+    reabastecer(200);
+    reabastecer(250);
+}

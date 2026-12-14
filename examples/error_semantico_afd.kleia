@@ -1,0 +1,13 @@
+programa ErrorAutomata {
+    alfabeto Binario = {'0', '1'};
+    afd Modelo {
+        alfabeto: Binario;
+        estados: {q0, q1};
+        inicial: q0;
+        finales: {q9};
+        transiciones {
+            q0 con '0' -> q9;
+            q0 con '0' -> q1;
+        }
+    }
+}

@@ -1,0 +1,20 @@
+# Artefactos de compilacion y ejecucion
+build/
+tests/build8086/
+tests/nuevas-build/
+tests/ui-build/
+tests/vistas/
+tests/vistas_nuevas/
+tests/vistas_regresion/
+
+# Salidas y registros de pruebas
+out_*.txt
+tests/resultado_*.txt
+*.log
+*.obj
+*.class
+
+# Entornos locales
+.vscode/
+.idea/
+*.iml

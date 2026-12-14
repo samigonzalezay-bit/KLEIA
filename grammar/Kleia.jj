@@ -1,0 +1,258 @@
+/* KLEIA 1.1. Basado en Java a tope, capitulos 2, 3 y 5.
+ * Reglas del lenguaje: decisiones del equipo, no reglas del libro. */
+options {
+  STATIC = false;
+  UNICODE_INPUT = true;
+  JAVA_UNICODE_ESCAPE = false;
+  LOOKAHEAD = 1;
+}
+PARSER_BEGIN(Kleia)
+import java.util.ArrayList;
+import java.util.List;
+public class Kleia {
+  public final List<String> reglas = new ArrayList<String>();
+  private void regla(String nombre) {
+    Token siguiente = getToken(1);
+    reglas.add(nombre + " (linea " + siguiente.beginLine + ")");
+  }
+}
+PARSER_END(Kleia)
+
+TOKEN_MGR_DECLS : {
+  private void fallo(Token t, String motivo) {
+    throw new IllegalArgumentException("Error lexico en linea " + t.beginLine
+        + ", columna " + t.beginColumn + ": " + motivo);
+  }
+  private void validarLiteral(Token t, boolean simbolo) {
+    String interior = t.image.substring(1, t.image.length()-1);
+    StringBuilder valor = new StringBuilder();
+    for (int i=0; i<interior.length(); i++) {
+      char c = interior.charAt(i);
+      if (c == '\\') {
+        char e = interior.charAt(++i);
+        if (e == 'n') valor.append('\n');
+        else if (e == 't') valor.append('\t');
+        else valor.append(e);
+      } else {
+        if (Character.isHighSurrogate(c)) {
+          if (i+1 >= interior.length() || !Character.isLowSurrogate(interior.charAt(i+1)))
+            fallo(t, "Unicode incompleto");
+          valor.append(c).append(interior.charAt(++i));
+        } else {
+          if (Character.isLowSurrogate(c)) fallo(t, "Unicode incompleto");
+          if (c < 32) fallo(t, "usa escapes para caracteres de control");
+          valor.append(c);
+        }
+      }
+    }
+    int n = valor.codePointCount(0, valor.length());
+    if (simbolo && n != 1) fallo(t, "un simbolo debe contener exactamente un caracter");
+    if (!simbolo && n > 65535) fallo(t, "la cadena excede 65535 caracteres");
+  }
+}
+
+SKIP : { < BLANCOS: (" " | "\t" | "\r" | "\n")+ >
+       | < COMENTARIO_LINEA: "//" (~["\r","\n"])* > }
+MORE : { < INICIO_COMENTARIO: "/*" > : COMENTARIO }
+<COMENTARIO> SKIP : { < FIN_COMENTARIO: "*/" > : DEFAULT }
+<COMENTARIO> MORE : { < CARACTER_COMENTARIO: ~[] > }
+
+TOKEN : {
+  < PROGRAMA: "programa" > | < FUNCION: "funcion" >
+| < RETORNAR: "retornar" > | < CONSTANTE: "constante" >
+| < VACIO: "vacio" > | < ENTERO: "entero" > | < REAL: "real" >
+| < LOGICO: "logico" > | < SIMBOLO: "simbolo" > | < CADENA: "cadena" >
+| < ARREGLO: "arreglo" > | < LISTA: "lista" > | < CONJUNTO: "conjunto" >
+| < MAPA: "mapa" > | < PILA: "pila" > | < COLA: "cola" >
+| < ALFABETO: "alfabeto" > | < ESTADO: "estado" > | < ER: "er" >
+| < AFD: "afd" > | < AFND: "afnd" > | < GRAMATICA: "gramatica" >
+| < RESULTADO: "resultado" > | < SI: "si" > | < SINO: "sino" >
+| < MIENTRAS: "mientras" > | < REPETIR: "repetir" >
+| < PARA: "para" > | < CADA: "cada" > | < EN: "en" >
+| < SEGUN: "segun" > | < CASO: "caso" > | < DEFECTO: "defecto" >
+| < ROMPER: "romper" > | < CONTINUAR: "continuar" >
+| < VERDADERO: "verdadero" > | < FALSO: "falso" > | < EPSILON: "epsilon" >
+| < ESTADOS: "estados" > | < INICIAL: "inicial" > | < FINALES: "finales" >
+| < TRANSICIONES: "transiciones" > | < CON: "con" > | < PATRON: "patron" >
+| < TERMINALES: "terminales" > | < NO_TERMINALES: "no_terminales" >
+| < INICIO: "inicio" > | < PRODUCCIONES: "producciones" >
+| < FLECHA: "->" > | < IGUAL: "==" > | < DISTINTO: "!=" >
+| < MENOR_IGUAL: "<=" > | < MAYOR_IGUAL: ">=" >
+| < Y: "&&" > | < O: "||" > | < ASIGNAR: "=" >
+| < MENOR: "<" > | < MAYOR: ">" > | < NO: "!" >
+| < MAS: "+" > | < MENOS: "-" > | < POR: "*" >
+| < DIVIDIR: "/" > | < MODULO: "%" > | < ALTERNATIVA: "|" >
+| < PAR_IZQ: "(" > | < PAR_DER: ")" >
+| < LLAVE_IZQ: "{" > | < LLAVE_DER: "}" >
+| < COR_IZQ: "[" > | < COR_DER: "]" >
+| < COMA: "," > | < PUNTO_COMA: ";" > | < DOS_PUNTOS: ":" > | < PUNTO: "." >
+}
+TOKEN : {
+  < #DIGITO: ["0"-"9"] >
+| < #LETRA: ["a"-"z","A"-"Z"] >
+| < #ESCAPE: "\\" ["n","t","\"","'","\\"] >
+| < NUM_REAL: (<DIGITO>)+ "." (<DIGITO>)+ >
+| < NUM_ENTERO: (<DIGITO>)+ >
+| < LIT_SIMBOLO: "'" (<ESCAPE> | ~["'","\\","\r","\n"])* "'" >
+  { validarLiteral(matchedToken, true); }
+| < LIT_CADENA: "\"" (<ESCAPE> | ~["\"","\\","\r","\n"])* "\"" >
+  { validarLiteral(matchedToken, false); }
+| < ID: <LETRA> (<LETRA> | <DIGITO> | "_")* >
+| < NUM_EXP: (<DIGITO>)+ ("." (<DIGITO>)+)? ["e","E"] (["+","-"])? (<DIGITO>)+ >
+  { fallo(matchedToken, "no se admite notacion exponencial"); }
+| < NOMBRE_INVALIDO: (<DIGITO>)+ (<LETRA> | "_") (<LETRA> | <DIGITO> | "_")* >
+  { fallo(matchedToken, "un identificador debe empezar con una letra"); }
+| < ILEGAL: ~[] > { fallo(matchedToken, "caracter o literal no valido: " + matchedToken.image); }
+}
+
+void Programa() : {} {
+  { regla("Programa"); }
+  <PROGRAMA> <ID> <LLAVE_IZQ> ( Elemento() )* <LLAVE_DER> <EOF>
+}
+void Elemento() : {} {
+    Funcion()
+  | LOOKAHEAD(<ER> <ID> <LLAVE_IZQ>) ModeloER()
+  | LOOKAHEAD(<AFD> <ID> <LLAVE_IZQ>) ModeloAFD()
+  | LOOKAHEAD(<AFND> <ID> <LLAVE_IZQ>) ModeloAFND()
+  | LOOKAHEAD(<GRAMATICA> <ID> <LLAVE_IZQ>) ModeloGramatica()
+  | Sentencia()
+}
+void Bloque() : {} { <LLAVE_IZQ> ( Sentencia() )* <LLAVE_DER> }
+void Sentencia() : {} {
+    LOOKAHEAD( Tipo() <ID> | <CONSTANTE> ) Declaracion()
+  | Si() | Mientras() | Repetir() | ParaCada() | Segun()
+  | <RETORNAR> [ Expresion() ] <PUNTO_COMA>
+  | <ROMPER> <PUNTO_COMA> | <CONTINUAR> <PUNTO_COMA>
+  | LOOKAHEAD( Destino() <ASIGNAR> ) Asignacion()
+  | LlamadaSentencia()
+}
+void Declaracion() : {} {
+  { regla("Declaracion"); }
+    <CONSTANTE> Tipo() <ID> <ASIGNAR> Expresion() <PUNTO_COMA>
+  | Tipo() <ID> [ <ASIGNAR> Expresion() ] <PUNTO_COMA>
+}
+void Tipo() : {} {
+    TipoSimple()
+  | ( <ARREGLO> | <LISTA> | <CONJUNTO> | <PILA> | <COLA> ) <MENOR> Tipo() <MAYOR>
+  | <MAPA> <MENOR> Tipo() <COMA> Tipo() <MAYOR>
+}
+void TipoSimple() : {} {
+  <ENTERO> | <REAL> | <LOGICO> | <SIMBOLO> | <CADENA> | <ALFABETO>
+  | <ESTADO> | <ER> | <AFD> | <AFND> | <GRAMATICA> | <RESULTADO>
+}
+void Funcion() : {} {
+  { regla("Funcion"); }
+  <FUNCION> <ID> <PAR_IZQ> [ Parametros() ] <PAR_DER>
+  <FLECHA> ( Tipo() | <VACIO> ) Bloque()
+}
+void Parametros() : {} { Tipo() <ID> ( <COMA> Tipo() <ID> )* }
+void Destino() : {} {
+  <ID> ( <COR_IZQ> Expresion() <COR_DER> | <PUNTO> <ID> )*
+}
+void Asignacion() : {} {
+  { regla("Asignacion"); } Destino() <ASIGNAR> Expresion() <PUNTO_COMA>
+}
+/* Una sentencia de llamada debe terminar en (), no en una expresion suelta. */
+void LlamadaSentencia() : {} {
+  { regla("Llamada"); }
+  ( <ID> | <PILA> | <COLA> )
+  ( LOOKAHEAD(2) <PUNTO> <ID> | <COR_IZQ> Expresion() <COR_DER> )*
+  Argumentos() ( <PUNTO> <ID> Argumentos() )* <PUNTO_COMA>
+}
+void Si() : {} {
+  { regla("Si"); } <SI> <PAR_IZQ> Expresion() <PAR_DER> Bloque() [ <SINO> Bloque() ]
+}
+void Mientras() : {} {
+  { regla("Mientras"); } <MIENTRAS> <PAR_IZQ> Expresion() <PAR_DER> Bloque()
+}
+void Repetir() : {} {
+  { regla("Repetir"); } <REPETIR> <PAR_IZQ> Expresion() <PAR_DER> Bloque()
+}
+void ParaCada() : {} {
+  { regla("ParaCada"); } <PARA> <CADA> <ID> <EN> Expresion() Bloque()
+}
+void Segun() : {} {
+  { regla("Segun"); }
+  <SEGUN> <PAR_IZQ> Expresion() <PAR_DER> <LLAVE_IZQ>
+  ( <CASO> LiteralCaso() Bloque() )+ [ <DEFECTO> Bloque() ] <LLAVE_DER>
+}
+void LiteralCaso() : {} {
+    [ <MENOS> ] ( <NUM_ENTERO> | <NUM_REAL> )
+  | <LIT_SIMBOLO> | <LIT_CADENA> | <VERDADERO> | <FALSO>
+}
+void Expresion() : {} { Disyuncion() }
+void Disyuncion() : {} { Conjuncion() ( <O> Conjuncion() )* }
+void Conjuncion() : {} { Comparacion() ( <Y> Comparacion() )* }
+/* Una comparacion por operando logico: impide a < b < c y a == b == c. */
+void Comparacion() : {} {
+  Suma() [ ( <IGUAL> | <DISTINTO> | <MENOR> | <MENOR_IGUAL> | <MAYOR> | <MAYOR_IGUAL> ) Suma() ]
+}
+void Suma() : {} { Producto() ( ( <MAS> | <MENOS> ) Producto() )* }
+void Producto() : {} { Unaria() ( ( <POR> | <DIVIDIR> | <MODULO> ) Unaria() )* }
+void Unaria() : {} { ( <NO> | <MAS> | <MENOS> ) Unaria() | Postfija() }
+void Postfija() : {} {
+  Primaria() ( Argumentos() | <COR_IZQ> Expresion() <COR_DER> | <PUNTO> <ID> )*
+}
+void Primaria() : {} {
+    <NUM_ENTERO> | <NUM_REAL> | <LIT_SIMBOLO> | <LIT_CADENA>
+  | <VERDADERO> | <FALSO> | <ID>
+  | <PILA> Argumentos() | <COLA> Argumentos()
+  | <PAR_IZQ> Expresion() <PAR_DER>
+  | <COR_IZQ> [ Expresion() ( <COMA> Expresion() )* ] <COR_DER>
+  | LiteralLlaves()
+}
+void Argumentos() : {} { <PAR_IZQ> [ Expresion() ( <COMA> Expresion() )* ] <PAR_DER> }
+void LiteralLlaves() : {} {
+  <LLAVE_IZQ> [ Expresion() ColaLiteralLlaves() ] <LLAVE_DER>
+}
+void ColaLiteralLlaves() : {} {
+    <DOS_PUNTOS> Expresion() ( <COMA> Expresion() <DOS_PUNTOS> Expresion() )*
+  | ( <COMA> Expresion() )*
+}
+void ModeloER() : {} {
+  { regla("ModeloER"); }
+  <ER> <ID> <LLAVE_IZQ> <ALFABETO> <DOS_PUNTOS> <ID> <PUNTO_COMA>
+  <PATRON> <DOS_PUNTOS> Regex() <PUNTO_COMA> <LLAVE_DER>
+}
+void Regex() : {} { RegexConcat() ( <ALTERNATIVA> RegexConcat() )* }
+void RegexConcat() : {} { ( RegexCierre() )+ }
+void RegexCierre() : {} { RegexAtomo() [ <POR> ] }
+void RegexAtomo() : {} {
+  <LIT_SIMBOLO> | <EPSILON> | <VACIO> | <PAR_IZQ> Regex() <PAR_DER>
+}
+void CabeceraAutomata() : {} {
+  <ALFABETO> <DOS_PUNTOS> <ID> <PUNTO_COMA>
+  <ESTADOS> <DOS_PUNTOS> ConjuntoIDs() <PUNTO_COMA>
+  <INICIAL> <DOS_PUNTOS> <ID> <PUNTO_COMA>
+  <FINALES> <DOS_PUNTOS> ConjuntoIDs() <PUNTO_COMA>
+}
+void ConjuntoIDs() : {} { <LLAVE_IZQ> [ <ID> ( <COMA> <ID> )* ] <LLAVE_DER> }
+void ConjuntoSimbolos() : {} {
+  <LLAVE_IZQ> [ <LIT_SIMBOLO> ( <COMA> <LIT_SIMBOLO> )* ] <LLAVE_DER>
+}
+void ModeloAFD() : {} {
+  { regla("ModeloAFD"); }
+  <AFD> <ID> <LLAVE_IZQ> CabeceraAutomata()
+  <TRANSICIONES> <LLAVE_IZQ> ( TransicionAFD() )* <LLAVE_DER> <LLAVE_DER>
+}
+void TransicionAFD() : {} { <ID> <CON> <LIT_SIMBOLO> <FLECHA> <ID> <PUNTO_COMA> }
+void ModeloAFND() : {} {
+  { regla("ModeloAFND"); }
+  <AFND> <ID> <LLAVE_IZQ> CabeceraAutomata()
+  <TRANSICIONES> <LLAVE_IZQ> ( TransicionAFND() )* <LLAVE_DER> <LLAVE_DER>
+}
+void TransicionAFND() : {} {
+  <ID> <CON> ( <LIT_SIMBOLO> | <EPSILON> ) <FLECHA> ConjuntoIDs() <PUNTO_COMA>
+}
+void ModeloGramatica() : {} {
+  { regla("ModeloGramatica"); }
+  <GRAMATICA> <ID> <LLAVE_IZQ>
+  <TERMINALES> <DOS_PUNTOS> ConjuntoSimbolos() <PUNTO_COMA>
+  <NO_TERMINALES> <DOS_PUNTOS> ConjuntoIDs() <PUNTO_COMA>
+  <INICIO> <DOS_PUNTOS> <ID> <PUNTO_COMA>
+  <PRODUCCIONES> <LLAVE_IZQ> ( ProduccionModelo() )+ <LLAVE_DER> <LLAVE_DER>
+}
+void ProduccionModelo() : {} {
+  <ID> <FLECHA> AlternativaModelo() ( <ALTERNATIVA> AlternativaModelo() )* <PUNTO_COMA>
+}
+void AlternativaModelo() : {} { <EPSILON> | ( <LIT_SIMBOLO> | <ID> )+ }

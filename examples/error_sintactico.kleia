@@ -1,0 +1,4 @@
+programa ErrorSintactico {
+    entero cantidad = 3
+    mostrar(cantidad);
+}

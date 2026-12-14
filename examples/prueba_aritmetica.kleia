@@ -1,0 +1,11 @@
+programa Aritmetica8086 {
+    entero a = 7;
+    entero b = 5;
+    entero c = a * b + 2;
+    mostrar("Resultado: " + aCadena(c));
+    si (c == 37) {
+        mostrar("Aritmetica correcta");
+    } sino {
+        mostrar("Aritmetica incorrecta");
+    }
+}

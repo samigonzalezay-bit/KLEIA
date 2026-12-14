@@ -1,0 +1,7 @@
+programa Funcion8086 {
+    funcion suma(entero x, entero y) -> entero {
+        retornar x + y;
+    }
+    entero r = suma(4, 6);
+    mostrar("R: " + aCadena(r));
+}

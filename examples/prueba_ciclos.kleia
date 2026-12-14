@@ -1,0 +1,12 @@
+programa Ciclos8086 {
+    entero suma = 0;
+    entero i = 1;
+    mientras (i <= 5) {
+        suma = suma + i;
+        i = i + 1;
+    }
+    mostrar("Suma: " + aCadena(suma));
+    repetir (3) {
+        mostrar("Repeticion");
+    }
+}
