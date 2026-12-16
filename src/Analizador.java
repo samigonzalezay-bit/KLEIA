@@ -20,6 +20,7 @@ public final class Analizador {
         public String mensajeLexico = "";
         public String mensajeSintaxis = "";
         public AnalizadorSemantico.ResultadoSemantico semantico;
+        SintaxisSemantica.Nodo arbol;
     }
     private static final Map<Integer,String> NOMBRES = new HashMap<>();
     static {
@@ -99,7 +100,8 @@ public final class Analizador {
         if (!i.sintaxisCorrecta || !soloSintaxis && i.semantico != null && !i.semantico.correcto) System.exit(1);
     }
 
-    public static String nombre(Token t) { return NOMBRES.getOrDefault(t.kind, "TOKEN_"+t.kind); }
+    public static String nombre(Token t) { return nombre(t.kind); }
+    static String nombre(int codigo) { return NOMBRES.getOrDefault(codigo, "TOKEN_"+codigo); }
     public static String visible(String s) {
         return s.replace("\\", "\\\\").replace("\t", "\\t")
             .replace("\r", "\\r").replace("\n", "\\n");
@@ -147,10 +149,11 @@ public final class Analizador {
         if (i.sintaxisCorrecta) {
             SintaxisSemantica tree = new SintaxisSemantica(i.tokens);
             SintaxisSemantica.Nodo raiz = tree.programa();
+            i.arbol = raiz;
             i.partes.add(tree.rango(raiz, i.tokens));
             for (SintaxisSemantica.Nodo n : raiz.hijos) i.partes.add(tree.rango(n, i.tokens));
         }
-        if (i.sintaxisCorrecta) i.semantico = AnalizadorSemantico.analizar(i.tokens);
+        if (i.sintaxisCorrecta) i.semantico = AnalizadorSemantico.analizar(i.arbol);
         return i;
     }
     // ---------- MENU INTERACTIVO ----------

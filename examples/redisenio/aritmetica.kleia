@@ -1,0 +1,7 @@
+programa AritmeticaVisual {
+    entero x = 5;
+    entero y = x + 3 * 2;
+    x = (y - 1) * 2;
+    mostrar(y);
+    mostrar(x);
+}

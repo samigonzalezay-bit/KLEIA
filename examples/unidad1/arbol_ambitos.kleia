@@ -1,0 +1,9 @@
+programa ArbolAmbitos {
+    entero x = 1 + 2 * (3 - 4);
+    funcion ver() -> entero { retornar x; }
+    si (verdadero) {
+        entero x = leerEntero("Local:");
+        mostrar(x);
+        mostrar(ver());
+    }
+}

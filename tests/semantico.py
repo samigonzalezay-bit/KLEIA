@@ -1,6 +1,6 @@
 """Pruebas de comportamiento para las tres fases y contratos semanticos de KLEIA."""
 from pathlib import Path
-import subprocess,tempfile
+import os,subprocess,tempfile
 ROOT=Path(__file__).resolve().parents[1]
 CASOS=[]
 def caso(n,c,err=None): CASOS.append((n,'programa P { '+c+' }',err))
@@ -185,7 +185,7 @@ caso('simbolo unicode conversion','cadena x=aCadena(\'🚀\');')
 caso('reasignar modelo tipo compatible',afd()+" afd N=M; M=N;")
 caso('reasignar modelo tipo distinto',afd()+" M=2;",'TIPO')
 
-def ejecutar(path,extra=()):return subprocess.run(['java','-Dfile.encoding=UTF-8','-Dstdout.encoding=UTF-8','-Dstderr.encoding=UTF-8','-jar',str(ROOT/'KLEIA.jar'),*extra,str(path)],capture_output=True,text=True,encoding='utf8',errors='replace')
+def ejecutar(path,extra=()):return subprocess.run(['java','-Dfile.encoding=UTF-8','-Dstdout.encoding=UTF-8','-Dstderr.encoding=UTF-8','-jar',os.environ.get('KLEIA_JAR',str(ROOT/'KLEIA.jar')),*extra,str(path)],capture_output=True,text=True,encoding='utf8',errors='replace')
 def main():
  fallos=0
  with tempfile.TemporaryDirectory() as td:

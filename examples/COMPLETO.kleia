@@ -37,5 +37,5 @@ programa SistemaAuditoriaFormal {
         mostrar("Veredicto: La cadena fue rechazada por el automata.");
     }
 
-    mostrar("Total de cadenas procesadas: " + totalProcesadas);
+    mostrar("Total de cadenas procesadas: " + aCadena(totalProcesadas));
 }

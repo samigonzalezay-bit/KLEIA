@@ -2,6 +2,7 @@
 from pathlib import Path
 import subprocess
 import tempfile
+import os
 
 ROOT = Path(__file__).resolve().parents[1]
 CASOS = [
@@ -51,7 +52,7 @@ CASOS = [
 ]
 
 def ejecutar(path):
-    return subprocess.run(['java','-Dfile.encoding=UTF-8','-Dstdout.encoding=UTF-8','-Dstderr.encoding=UTF-8','-jar',str(ROOT/'KLEIA.jar'),'--solo-sintaxis',str(path)],capture_output=True,text=True,encoding='utf-8',errors='replace')
+    return subprocess.run(['java','-Dfile.encoding=UTF-8','-Dstdout.encoding=UTF-8','-Dstderr.encoding=UTF-8','-jar',os.environ.get('KLEIA_JAR',str(ROOT/'KLEIA.jar')),'--solo-sintaxis',str(path)],capture_output=True,text=True,encoding='utf-8',errors='replace')
 
 def main():
     fallos = 0

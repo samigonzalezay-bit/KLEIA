@@ -1,12 +1,33 @@
 # KLEIA 1.4
 
-Analizador lexico, sintactico y semantico de KLEIA en Java y JavaCC 7.0.13.
+**Versión del panel integrado:** ejecuta `reconstruir.bat` y después `abrir.bat`. El nuevo JAR se genera en `build/KLEIA-redisenio.jar`. El [informe del rediseño](documentos/REDISENIO_KLEIA.md) contiene la guía actual de las pestañas, simulaciones, ejemplos, pruebas y limitaciones. Las secciones históricas de este README describen también la distribución y los accesos de entregas anteriores.
+
+Compilador didáctico de Lenguajes y Autómatas II (Instituto Tecnológico de Tepic), en Java, JavaCC 7.0.13 y Swing. Incluye análisis léxico, sintáctico y semántico, vistas del AST y de la tabla de símbolos, cuatro representaciones de IR, optimización y generación y ejecución real para un subconjunto Intel 8086/DOS.
 La interfaz conserva los menus Archivo, Compilar y T.S. de la version adaptada.
 Esta version comprueba el programa y genera codigo intermedio para todas sus construcciones.
 Ademas incluye un laboratorio que opera modelos declarativos: reconoce cadenas en ER,
 AFD, AFND y gramaticas, convierte ER a AFND, determiniza, minimiza y enumera cadenas.
 No es un interprete general del programa: el laboratorio no ejecuta sus ciclos,
 funciones de usuario ni entradas/salidas. Lee los modelos declarados y sus alfabetos conocidos.
+
+## Inicio rápido desde el código fuente (Windows)
+
+Instala un **JDK 11 o posterior** y comprueba `java -version` y `javac -version`. JavaCC, JWasm, JWlink y DOSBox vienen en `tools/`; Python 3 sólo se usa para las pruebas. Abre PowerShell en la raíz:
+
+```powershell
+.\reconstruir.bat build\KLEIA.jar
+.\abrir.bat build\KLEIA.jar
+```
+
+1. **Abrir** → `examples/unidad4/integrador_8086.kleia`; usa **Semántico** y después **U1 → Árbol de expresiones**. **Nuevo**, **Abrir** y **Guardar** administran el texto; **Léxico** y **Sintáctico** muestran los resultados de sus fases.
+2. **Código intermedio** → elige TAC, tripletas, cuádruplos o indirectas. **Copiar** y **Exportar** usan el formato seleccionado.
+3. **Optimizar** → compara código, líderes, bloques, grafos y cambios. En **U3 → Técnicas activas** elige las pasadas que quieres probar. La reducción corresponde a instrucciones, no a tiempo de ejecución.
+4. **U4 → Entrada y salida** → escribe `4` como entrada. **Correr** genera ASM, ensambla, enlaza y ejecuta; el diagnóstico muestra `Factorial: 24` y las rutas de los artefactos. **U4** también permite elegir IR optimizado y mirilla, ver/guardar ASM, inspeccionar memoria/registros y detener la cadena en OBJ o EXE.
+5. **Asistente** construye modelos formales editables. **Operar modelos** los evalúa en el laboratorio Java. Usa `examples/laboratorio_modelos.kleia`; sigue siendo válido aunque no se traduzca a DOS. **Ayuda** abre el manual local.
+
+**Límites 8086:** enteros con signo de 16 bits (`−32768…32767`, con errores al desbordar), texto CP437 de hasta 255 bytes, pila de 512 bytes y arreglos de escalares estáticos en el programa principal. No se traduce `real` (incluida `/`), colecciones dinámicas ni modelos formales. Véase [Unidad 4](UNIDAD_4.md). El analizador del lenguaje conserva enteros de 32 bits, Unicode y modelos. Si Windows mantiene bloqueado el JAR de raíz por una ventana abierta, usa el JAR alternativo de `build`.
+
+[Manual de usuario](MANUAL_USUARIO.md) · [Manual técnico](MANUAL_TECNICO.md) · [Guía de exposición](GUIA_EXPOSICION.md) · [Pruebas](REPORTE_PRUEBAS.md) · [Matriz de cumplimiento](MATRIZ_CUMPLIMIENTO.md)
 
 ## Nuevo: opciones y codigo intermedio
 
@@ -60,10 +81,10 @@ Tambien puedes ejecutar directamente:
 java "-Dfile.encoding=UTF-8" -jar .\KLEIA.jar
 ```
 
-El JAR y la carpeta build incluyen la misma version actualizada. En esta entrega tambien funciona el comando utilizado anteriormente:
+Para lanzar la versión reconstruida en una ruta alternativa:
 
 ```powershell
-java "-Dfile.encoding=UTF-8" -cp .\build Analizador
+java "-Dfile.encoding=UTF-8" -jar .\build\KLEIA.jar
 ```
 
 ## Estilo de la interfaz
@@ -140,7 +161,7 @@ Necesitas un JDK 11 o superior con java, javac y jar en PATH:
 .\reconstruir.bat
 ```
 
-El script regenera JavaCC, compila todas las fuentes a bytecode Java 11 y empaqueta el JAR. El generador esta incluido y no se necesita en el classpath al ejecutar la aplicacion.
+El script regenera JavaCC en un directorio de compilación, compila las fuentes a bytecode Java 11 y empaqueta el JAR. Acepta una ruta opcional (por ejemplo `build\KLEIA.jar`). Conserva los artefactos DOS de ejecuciones previas. JavaCC no se necesita en el classpath al ejecutar la aplicación.
 
 Fuentes propias:
 
@@ -165,7 +186,7 @@ python tests\nuevas.py
 
 Con un JDK tambien puedes ejecutar `tests\verificar_interfaz.bat` para comprobar los componentes Swing sin abrir una ventana y generar vistas en tests/vistas.
 
-Las primeras verifican lexico y sintaxis; las segundas verifican casos de comportamiento semantico y bloqueos de fases previas. Las salidas de la entrega estan en tests/resultado_pruebas.txt y tests/resultado_semantico.txt.
+Las primeras verifican léxico y sintaxis; las segundas verifican semántica y sus bloqueos. Define `$env:KLEIA_JAR='build/KLEIA.jar'` para usar el JAR alternativo. [Reporte de pruebas](REPORTE_PRUEBAS.md) incluye la prueba diferencial de ejecutables DOS.
 
 La interfaz se compilo y sus componentes reales de Swing se renderizaron para revisar colores, tablas y tamanos. Tambien se verificaron acciones, invalidacion de resultados, resaltado, deshacer y literales largos. Esta comprobacion no reemplaza una prueba de la ventana nativa en Windows.
 

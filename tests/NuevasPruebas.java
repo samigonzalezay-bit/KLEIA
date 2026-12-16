@@ -99,15 +99,25 @@ public final class NuevasPruebas {
     static void imagen(JPanel p,String nombre)throws Exception{p.setSize(1060,750);layout(p);BufferedImage im=new BufferedImage(1060,750,BufferedImage.TYPE_INT_RGB);Graphics2D g=im.createGraphics();p.printAll(g);g.dispose();Files.createDirectories(Paths.get("tests/vistas_nuevas"));ImageIO.write(im,"png",Paths.get("tests/vistas_nuevas/"+nombre+".png").toFile());}
     static void interfaz(String afd)throws Exception{
         LaboratorioModelos[] laboratorio=new LaboratorioModelos[1];java.util.concurrent.CountDownLatch terminado=new java.util.concurrent.CountDownLatch(1);
+        VentanaKleia[] vista=new VentanaKleia[1];
+        SwingUtilities.invokeAndWait(()->{EstiloKleia.configurar();vista[0]=new VentanaKleia();try{((EditorKleia)campo(vista[0],"codigo")).setText(afd);pulsar(vista[0],"Compilar");}catch(Exception e){throw new RuntimeException(e);}});
+        esperar(vista[0]);
         SwingUtilities.invokeAndWait(()->{try{
-            EstiloKleia.configurar();VentanaKleia v=new VentanaKleia();EditorKleia editor=(EditorKleia)campo(v,"codigo");editor.setText(afd);accion(v,"generarIntermedio");exigir(((JTextArea)campo(v,"intermedio")).getText().contains("MODEL_VALIDATE"),"Boton IR");
+            VentanaKleia v=vista[0];EditorKleia editor=(EditorKleia)campo(v,"codigo");exigir(((JTextArea)campo(v,"intermedio")).getText().contains("FORMAL_STATIC"),"Compilar genera IR integrado");
             JComboBox<?> formato=(JComboBox<?>)campo(v,"formatoIR");formato.setSelectedIndex(3);exigir(((JTextArea)campo(v,"intermedio")).getText().contains("PUNTEROS"),"Selector IR");imagen(v,"intermedio");
-            editor.setText(programa("entero n=\"x\";"));exigir(campo(v,"ultimoIntermedio")==null,"Invalidar IR al editar");accion(v,"generarIntermedio");exigir(((JTextArea)campo(v,"intermedio")).getText().isEmpty(),"Sin IR obsoleto con errores");
-            AsistenteModelos a=new AsistenteModelos(c->true);for(Component c:componentes(a))if(c instanceof JButton&&((JButton)c).getText().equals("Generar y validar"))((JButton)c).doClick();exigir(((JTextArea)campo(a,"diagnostico")).getText().contains("MODELO VALIDADO"),"Asistente valida");imagen(a,"asistente");
+            editor.setText(programa("entero n=\"x\";"));exigir(campo(v,"ultimoIntermedio")==null,"Invalidar IR al editar");pulsar(v,"Compilar");
+            AsistenteModelos a=new AsistenteModelos(c->true);for(Component c:componentes(a))if(c instanceof JButton&&((JButton)c).getText().equals("Generar y validar"))((JButton)c).doClick();exigir(((JTextArea)campo(a,"diagnostico")).getText().contains("CÓDIGO VALIDADO"),"Asistente valida");imagen(a,"asistente");
             boolean[] usado={false};AsistenteModelos invalido=new AsistenteModelos(c->{usado[0]=true;return false;});((JTextArea)campo(invalido,"reglas")).setText("q0 con '0' -> q9;");for(Component c:componentes(invalido))if(c instanceof JButton&&((JButton)c).getText().equals("Usar en editor"))((JButton)c).doClick();exigir(!usado[0],"Asistente no traslada modelos invalidos");exigir(((JTextArea)campo(invalido,"diagnostico")).getText().contains("ERRORES"),"Diagnostico modelo invalido");
             LaboratorioModelos lab=new LaboratorioModelos(afd,c->true);laboratorio[0]=lab;((JComboBox<?>)campo(lab,"operacion")).setSelectedItem("Probar cadena");for(Component c:componentes(lab))if(c instanceof JButton&&((JButton)c).getText().equals("Realizar operacion"))((JButton)c).doClick();((SwingWorker<?,?>)campo(lab,"tarea")).addPropertyChangeListener(e->{if(e.getPropertyName().equals("state")&&e.getNewValue()==SwingWorker.StateValue.DONE)terminado.countDown();});((javax.swing.Timer)campo(v,"colorTimer")).stop();
         }catch(Exception e){throw new RuntimeException(e);}});
+        esperar(vista[0]);SwingUtilities.invokeAndWait(()->{try{exigir(campo(vista[0],"ultimoIntermedio")==null&&!((JTextArea)campo(vista[0],"intermedio")).getText().contains("FORMAL_STATIC"),"Sin IR obsoleto con errores");}catch(Exception e){throw new RuntimeException(e);}});
         exigir(terminado.await(30,java.util.concurrent.TimeUnit.SECONDS),"Operacion asincrona termina");
         SwingUtilities.invokeAndWait(()->{try{LaboratorioModelos lab=laboratorio[0];exigir(((JTextArea)campo(lab,"salida")).getText().contains("ACEPTADA"),"Boton operacion real");exigir(!((JTextArea)campo(lab,"ir")).getText().isEmpty(),"IR laboratorio");imagen(lab,"laboratorio");}catch(Exception e){throw new RuntimeException(e);}});
+    }
+    static void pulsar(JPanel p,String texto){if(p instanceof VentanaKleia&&texto.equals("Compilar")){VentanaKleia v=(VentanaKleia)p;for(Component c:v.menus().getComponents())if(c instanceof JMenu&&"Compilar".equals(((JMenu)c).getText())){((JMenu)c).getItem(0).doClick(0);return;}}for(Component c:componentes(p))if(c instanceof JButton&&((JButton)c).getText().equals(texto)){((JButton)c).doClick(0);return;}throw new AssertionError("No existe la acción "+texto);}
+    static void esperar(VentanaKleia v)throws Exception{
+        long limite=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(15);boolean[] ocupado={true};
+        while(ocupado[0]&&System.nanoTime()<limite){SwingUtilities.invokeAndWait(()->{try{ocupado[0]=campo(v,"trabajo")!=null;}catch(Exception e){throw new RuntimeException(e);}});if(ocupado[0])Thread.sleep(25);}
+        if(ocupado[0])throw new AssertionError("La compilación no terminó");
     }
 }

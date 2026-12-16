@@ -9,7 +9,8 @@ import java.util.*;
 final class EditorKleia extends JTextPane {
     private static final long serialVersionUID = 1L;
     private static final Color TEXTO=new Color(220,230,242),RESERVADA=new Color(172,158,255),CADENA=new Color(119,221,178),NUMERO=new Color(245,195,126),COMENTARIO=new Color(126,147,174),FUNCION=new Color(116,195,241);
-    private static final Set<String> PALABRAS=new HashSet<>(Arrays.asList("programa","funcion","retornar","constante","vacio","entero","real","logico","simbolo","cadena","arreglo","lista","conjunto","mapa","pila","cola","alfabeto","estado","er","afd","afnd","gramatica","resultado","si","sino","mientras","repetir","para","cada","en","segun","caso","defecto","romper","continuar","verdadero","falso","epsilon","estados","inicial","finales","transiciones","con","patron","terminales","no_terminales","inicio","producciones"));
+    private static final Set<String> PALABRAS=new HashSet<>();
+    static{for(String imagen:KleiaConstants.tokenImage)if(imagen.matches("\"[a-z][a-z_]*\""))PALABRAS.add(imagen.substring(1,imagen.length()-1));}
     private final UndoManager historial=new UndoManager();
     EditorKleia(){
         setFont(new Font("Monospaced",Font.PLAIN,14));setBackground(new Color(24,34,52));setForeground(TEXTO);setCaretColor(new Color(165,160,255));setSelectionColor(new Color(62,70,115));setSelectedTextColor(Color.WHITE);setMargin(new Insets(14,14,18,18));

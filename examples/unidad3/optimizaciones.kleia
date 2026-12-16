@@ -1,0 +1,12 @@
+programa Optimizar {
+    entero base = 2 + 3 * 4;
+    entero n = leerEntero("n:");
+    entero a = n + 1;
+    entero b = n + 1;
+    si (verdadero) { mostrar(base + (a + 0) + b); }
+    sino { mostrar("inalcanzable"); }
+    mientras (n > 0) {
+        mostrar(n * 2);
+        n = n - 1;
+    }
+}

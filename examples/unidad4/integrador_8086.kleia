@@ -1,0 +1,21 @@
+programa Integrador8086 {
+    funcion factorial(entero n) -> entero {
+        si (n <= 1) { retornar 1; }
+        retornar n * factorial(n - 1);
+    }
+    funcion rotulo(cadena s, entero n) -> vacio {
+        mostrar(s + aCadena(n));
+    }
+    arreglo<entero> muestras = [2 + 3 * 4, 0, 3];
+    entero n = leerEntero("n (0 a 7):");
+    si (n >= 0 && n <= 7) {
+        muestras[1] = factorial(n);
+        rotulo("Factorial: ", muestras[1]);
+        repetir (2) {
+            entero i = 0;
+            mientras (i < 3) { mostrar(muestras[i]); i = i + 1; }
+        }
+        mostrar(verdadero);
+        mostrar('!');
+    } sino { mostrar("Fuera de dominio"); }
+}

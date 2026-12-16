@@ -14,6 +14,7 @@ final class SintaxisSemantica {
         final String clase; final Token token; String nombre=""; Tipo tipo;
         final List<Nodo> hijos=new ArrayList<>(); final List<Nodo> parametros=new ArrayList<>();
         Modelo modelo; boolean constante;
+        Token identificador;
         int inicio=-1; int fin=-1; // indices de token que abarcan el nodo [inicio, fin)
         Nodo(String c,Token t) { clase=c; token=t; }
         Nodo add(Nodo n) { hijos.add(n); return this; }
@@ -36,7 +37,9 @@ final class SintaxisSemantica {
     private boolean es(String s) { return texto().equals(s); }
     private boolean acepta(String s) { if(es(s)){take(); return true;} return false; }
     private Token exigir(String s) { if(!es(s))throw new IllegalStateException("Se esperaba "+s+" en linea "+actual().beginLine); return take(); }
-    private boolean tipoInicio() { return Arrays.asList("entero","real","logico","simbolo","cadena","alfabeto","estado","er","afd","afnd","gramatica","resultado","arreglo","lista","conjunto","mapa","pila","cola").contains(texto()); }
+    private static final Set<String> TIPOS=Set.of("entero","real","logico","simbolo","cadena","alfabeto","estado","er","afd","afnd","gramatica","resultado","arreglo","lista","conjunto","mapa","pila","cola");
+    private boolean tipoInicio() { return TIPOS.contains(texto()); }
+    static boolean esTipo(String nombre){return TIPOS.contains(nombre)||nombre.equals("vacio");}
     Tipo tipo() {
         String n=take().image;
         if(acepta("<")){ Tipo a=tipo(); if(acepta(",")){Tipo b=tipo(); exigir(">");return new Tipo(n,a,b);} exigir(">");return new Tipo(n,a); }
@@ -73,24 +76,27 @@ final class SintaxisSemantica {
             +categoria+(categoria.equals(n.clase)?"":" ("+n.clase+")");
     }
     private Nodo funcion() {
-        Nodo n=new Nodo("funcion",take()); n.nombre=take().image; exigir("(");
-        if(!es(")"))do {Token t=actual(); Nodo p=new Nodo("parametro",t); p.tipo=tipo();p.nombre=take().image;n.parametros.add(p);}while(acepta(","));
+        Nodo n=new Nodo("funcion",take()); n.identificador=take();n.nombre=n.identificador.image; exigir("(");
+        if(!es(")"))do {int inicio=i;Token t=actual(); Nodo p=new Nodo("parametro",t); p.tipo=tipo();p.identificador=take();p.nombre=p.identificador.image;n.parametros.add(rangoExpr(p,inicio));}while(acepta(","));
         exigir(")");exigir("->");n.tipo=tipo();n.add(bloque());return n;
     }
-    private Nodo bloque() { Nodo b=new Nodo("bloque",exigir("{"));while(!es("}"))b.add(sentencia());exigir("}");return b; }
+    private Nodo bloque() { int inicio=i;Nodo b=new Nodo("bloque",exigir("{"));while(!es("}"))b.add(sentencia());exigir("}");return rangoExpr(b,inicio); }
     private Nodo sentencia() {
+        int inicio=i;return rangoExpr(sentenciaInterna(),inicio);
+    }
+    private Nodo sentenciaInterna() {
         Token t=actual();
         if(es("constante") || (tipoInicio() && !(es("pila")||es("cola")) ) || (tipoInicio() && i+1<ts.size() && ts.get(i+1).image.equals("<"))) {
-            Nodo n=new Nodo("declaracion",t);n.constante=acepta("constante"); n.tipo=tipo();Token id=take();n.nombre=id.image;
+            Nodo n=new Nodo("declaracion",t);n.constante=acepta("constante"); n.tipo=tipo();n.identificador=take();n.nombre=n.identificador.image;
             if(acepta("="))n.add(expr());exigir(";");return n;
         }
         if(acepta("si")){Nodo n=new Nodo("si",t);exigir("(");n.add(expr());exigir(")");n.add(bloque());if(acepta("sino"))n.add(bloque());return n;}
         if(acepta("mientras")||acepta("repetir")){Nodo n=new Nodo(t.image,t);exigir("(");n.add(expr());exigir(")");n.add(bloque());return n;}
-        if(acepta("para")){Nodo n=new Nodo("para",t);exigir("cada");n.nombre=take().image;exigir("en");n.add(expr());n.add(bloque());return n;}
+        if(acepta("para")){Nodo n=new Nodo("para",t);exigir("cada");n.identificador=take();n.nombre=n.identificador.image;exigir("en");n.add(expr());n.add(bloque());return n;}
         if(acepta("segun")){
             Nodo n=new Nodo("segun",t);exigir("(");n.add(expr());exigir(")");exigir("{");
-            while(acepta("caso")){Nodo c=new Nodo("caso",ts.get(i-1));c.add(expr());c.add(bloque());n.add(c);}
-            if(acepta("defecto"))n.add(new Nodo("defecto",ts.get(i-1)).add(bloque()));exigir("}");return n;
+            while(acepta("caso")){int inicio=i-1;Nodo c=new Nodo("caso",ts.get(inicio));c.add(expr());c.add(bloque());n.add(rangoExpr(c,inicio));}
+            if(acepta("defecto")){int inicio=i-1;n.add(rangoExpr(new Nodo("defecto",ts.get(inicio)).add(bloque()),inicio));}exigir("}");return n;
         }
         if(acepta("retornar")){Nodo n=new Nodo("retornar",t);if(!es(";"))n.add(expr());exigir(";");return n;}
         if(acepta("romper")||acepta("continuar")){exigir(";");return new Nodo(t.image,t);}
@@ -98,22 +104,25 @@ final class SintaxisSemantica {
         if(acepta("=")){Nodo n=new Nodo("asignacion",t).add(e).add(expr());exigir(";");return n;}
         exigir(";");return new Nodo("llamada",t).add(e);
     }
+    private Nodo rangoExpr(Nodo n,int inicio){n.inicio=inicio;n.fin=i;return n;}
     private Nodo expr(){return binario(0);}
     private static final String[][] OPS={{"||"},{"&&"},{"==","!=","<","<=",">",">="},{"+","-"},{"*","/","%"}};
     private Nodo binario(int nivel) {
         if(nivel==OPS.length)return unaria();
-        Nodo n=binario(nivel+1);
-        while(Arrays.asList(OPS[nivel]).contains(texto())) {Token op=take(); Nodo b=new Nodo("binaria",op);b.nombre=op.image;b.add(n).add(binario(nivel+1));n=b;}
+        int inicio=i;Nodo n=binario(nivel+1);
+        while(Arrays.asList(OPS[nivel]).contains(texto())) {Token op=take(); Nodo b=new Nodo("binaria",op);b.nombre=op.image;b.add(n).add(binario(nivel+1));n=rangoExpr(b,inicio);}
         return n;
     }
     private Nodo unaria() {
-        if(es("!")||es("+")||es("-")){Token op=take();Nodo n=new Nodo("unaria",op);n.nombre=op.image;return n.add(unaria());}
-        Nodo n=primaria();
+        int inicio=i;
+        if(es("!")||es("+")||es("-")){Token op=take();Nodo n=new Nodo("unaria",op);n.nombre=op.image;return rangoExpr(n.add(unaria()),inicio);}
+        Nodo n=rangoExpr(primaria(),inicio);
         while(true){
             if(acepta("(")){Nodo c=new Nodo("call",n.token).add(n);if(!es(")"))do{c.add(expr());}while(acepta(","));exigir(")");n=c;}
             else if(acepta("[")){Nodo x=new Nodo("indice",n.token).add(n).add(expr());exigir("]");n=x;}
             else if(acepta(".")){Token id=take();Nodo x=new Nodo("propiedad",id).add(n);x.nombre=id.image;n=x;}
             else break;
+            rangoExpr(n,inicio);
         }
         return n;
     }
@@ -132,7 +141,7 @@ final class SintaxisSemantica {
     }
     private List<Token> conjunto(){exigir("{");List<Token> r=new ArrayList<>();if(!es("}"))do{r.add(take());}while(acepta(","));exigir("}");return r;}
     private Nodo modelo() {
-        Token t=take();Nodo n=new Nodo("modelo",t);n.tipo=new Tipo(t.image);n.nombre=take().image;Modelo m=new Modelo();n.modelo=m;exigir("{");
+        Token t=take();Nodo n=new Nodo("modelo",t);n.tipo=new Tipo(t.image);n.identificador=take();n.nombre=n.identificador.image;Modelo m=new Modelo();n.modelo=m;exigir("{");
         if(t.image.equals("gramatica")){
             exigir("terminales");exigir(":");m.terminales.addAll(conjunto());exigir(";");
             exigir("no_terminales");exigir(":");m.estados.addAll(conjunto());exigir(";");

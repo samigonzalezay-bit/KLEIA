@@ -5,6 +5,8 @@ import java.math.*;
 public final class AnalizadorSemantico {
     public static class Simbolo {
         public String nombre,tipo,categoria,ambito,infoExtra; public int linea;
+        public int columna, nivel;
+        public String almacenamiento="—", valorInicial="—";
         Simbolo(String n,String t,String c,String a,int l,String e){nombre=n;tipo=t;categoria=c;ambito=a;linea=l;infoExtra=e;}
     }
     public static class ResultadoSemantico {
@@ -12,6 +14,16 @@ public final class AnalizadorSemantico {
         public final List<String> errores=new ArrayList<>(), avisos=new ArrayList<>();
         public final List<Simbolo> tablaFija=new ArrayList<>(), tablaId=new ArrayList<>(), tablaFunc=new ArrayList<>(), tablaFuncUsuario=new ArrayList<>();
         public final List<Simbolo> tablaModelo=new ArrayList<>(), tablaUso=new ArrayList<>();
+        final Map<SintaxisSemantica.Nodo,String> tiposExpresion=new IdentityHashMap<>();
+        final Map<SintaxisSemantica.Nodo,String> valoresNumericos=new IdentityHashMap<>();
+        final Map<String,String> clasificacionesGramatica=new LinkedHashMap<>();
+        final Map<String,String> padresAmbito=new LinkedHashMap<>();
+        final List<Referencia> referencias=new ArrayList<>();
+    }
+    static final class Referencia {
+        final Token token;final Simbolo declaracion;final String ambito,modo;
+        Referencia(Token t,Simbolo d,String a,String m){token=t;declaracion=d;ambito=a;modo=m;}
+        public String toString(){return modo+" en "+token.beginLine+":"+token.beginColumn+" · "+ambito;}
     }
     private static final SintaxisSemantica.Tipo ERROR=new SintaxisSemantica.Tipo("error"), DESCONOCIDO=new SintaxisSemantica.Tipo("?"), VACIO=new SintaxisSemantica.Tipo("vacio"), ENTERO=new SintaxisSemantica.Tipo("entero"), REAL=new SintaxisSemantica.Tipo("real"), LOGICO=new SintaxisSemantica.Tipo("logico"), CADENA=new SintaxisSemantica.Tipo("cadena"), SIMBOLO=new SintaxisSemantica.Tipo("simbolo"), ESTADO=new SintaxisSemantica.Tipo("estado"), ALFABETO=new SintaxisSemantica.Tipo("alfabeto");
     private static final Object NO_VALOR=new Object();
@@ -26,7 +38,8 @@ public final class AnalizadorSemantico {
     }
     private static final class Ambito {
         final Ambito padre; final String nombre; final Map<String,Id> ids=new LinkedHashMap<>();
-        Ambito(Ambito p,String n){padre=p;nombre=n;}
+        final int nivel;
+        Ambito(Ambito p,String n){padre=p;nombre=n;nivel=p==null?0:p.nivel+1;}
         Id buscar(String n){Id s=ids.get(n);return s!=null?s:padre==null?null:padre.buscar(n);}
     }
     private static final class Flujo {
@@ -34,7 +47,7 @@ public final class AnalizadorSemantico {
         Flujo copia(){Flujo f=new Flujo();f.valores.putAll(valores);f.escritos.addAll(escritos);f.vivo=vivo;return f;}
     }
     private static final class Funcion {
-        String nombre; SintaxisSemantica.Tipo retorno; List<SintaxisSemantica.Tipo> tipos=new ArrayList<>(); SintaxisSemantica.Nodo nodo;
+        String nombre; SintaxisSemantica.Tipo retorno; List<SintaxisSemantica.Tipo> tipos=new ArrayList<>(); SintaxisSemantica.Nodo nodo; Simbolo simbolo;
         final Set<Id> requiere=new LinkedHashSet<>(); final Set<Funcion> llamadas=new LinkedHashSet<>();
         Funcion(String n,SintaxisSemantica.Tipo r){nombre=n;retorno=r;}
     }
@@ -65,6 +78,7 @@ public final class AnalizadorSemantico {
         final Map<String,Funcion> funciones=new LinkedHashMap<>(); final Map<String,Id> catalogo=new LinkedHashMap<>();
         final Map<SintaxisSemantica.Nodo,Id> globales=new IdentityHashMap<>(); final List<LlamadaGlobal> llamadasGlobales=new ArrayList<>();
         final Set<String> mensajes=new HashSet<>(); int numeroAmbito;
+        final Set<SintaxisSemantica.Nodo> sinValorEstable=Collections.newSetFromMap(new IdentityHashMap<>());
         Comprobador(){reservadas();nativas();}
         void error(Token t,String codigo,String texto){String m="[Línea "+t.beginLine+", columna "+t.beginColumn+"] "+codigo+": "+texto;if(mensajes.add(m))res.errores.add(m);res.correcto=false;}
         void aviso(Token t,String texto){String m="[Línea "+t.beginLine+"] "+texto;if(mensajes.add(m))res.avisos.add(m);}
@@ -104,7 +118,8 @@ public final class AnalizadorSemantico {
                     if(funciones.containsKey(n.nombre)||catalogo.containsKey(n.nombre)){error(n.token,"DUPLICADO","Funcion o nombre global repetido: "+n.nombre);continue;}
                     Funcion f=new Funcion(n.nombre,n.tipo);f.nodo=n;for(SintaxisSemantica.Nodo p:n.parametros){f.tipos.add(p.tipo);validarTipo(p.tipo,p.token);}validarTipo(n.tipo,n.token);funciones.put(n.nombre,f);
                     List<String> ps=new ArrayList<>();for(SintaxisSemantica.Nodo p:n.parametros)ps.add(p.tipo+" "+p.nombre);
-                    res.tablaFuncUsuario.add(new Simbolo(n.nombre,n.tipo.toString(),"FUNCION","global",n.token.beginLine,"("+String.join(", ",ps)+")"));
+                    Token pos=n.identificador==null?n.token:n.identificador;
+                    fnSimbolo(f,new Simbolo(n.nombre,n.tipo.toString(),"FUNCION","global",pos.beginLine,"("+String.join(", ",ps)+")"),pos.beginColumn);
                 }else if(n.clase.equals("declaracion")||n.clase.equals("modelo")){
                     Id s=new Id(n.nombre,n.tipo,n.clase.equals("modelo")?"MODELO":n.constante?"CONSTANTE":"VARIABLE","global",n.token.beginLine,n.constante,true);
                     globales.put(n,s);if(catalogo.containsKey(n.nombre)||funciones.containsKey(n.nombre))error(n.token,"DUPLICADO","Nombre global repetido o reservado para funcion: "+n.nombre);else catalogo.put(n.nombre,s);
@@ -115,7 +130,7 @@ public final class AnalizadorSemantico {
             for(SintaxisSemantica.Nodo n:programa.hijos)if(!n.clase.equals("funcion"))sentencia(n,principal,flujo,ctx);
             Ambito entornoFunciones=new Ambito(null,"global");entornoFunciones.ids.putAll(catalogo);
             for(Funcion fn:funciones.values())if(fn.nodo!=null){
-                Contexto fc=new Contexto();fc.funcion=fn;Ambito fa=new Ambito(entornoFunciones,fn.nombre);Flujo ff=new Flujo();
+                Contexto fc=new Contexto();fc.funcion=fn;Ambito fa=ambito(entornoFunciones,fn.nombre);Flujo ff=new Flujo();
                 for(Id s:catalogo.values())ff.valores.put(s,s.fijo&&flujo.valores.containsKey(s)?flujo.valores.get(s):new Valor(s.t));
                 for(SintaxisSemantica.Nodo p:fn.nodo.parametros){Id id=declarar(p,fa,false,"PARAMETRO",null);ff.valores.put(id,new Valor(p.tipo));}
                 bloque(fn.nodo.hijos.get(0),fa,ff,fc,false);
@@ -129,9 +144,15 @@ public final class AnalizadorSemantico {
             if(a.ids.containsKey(n.nombre))error(n.token,"DUPLICADO","El nombre "+n.nombre+" ya existe en el ambito "+a.nombre+".");
             if(funciones.containsKey(n.nombre))error(n.token,"NOMBRE_FUNCION","No se puede usar "+n.nombre+" como variable; es una funcion.");
             Id id=preparado!=null?preparado:new Id(n.nombre,n.tipo,cat,a.nombre,n.token.beginLine,fijo,a.padre==null);
+            Token posicion=n.identificador==null?n.token:n.identificador;
+            id.linea=posicion.beginLine;id.columna=posicion.beginColumn;id.nivel=a.nivel;
+            id.almacenamiento=id.global?"Global":cat.equals("PARAMETRO")?"Parámetro":"Local léxico";
+            if(cat.equals("PARAMETRO"))id.valorInicial="Depende de ejecución";
             a.ids.put(n.nombre,id);res.tablaId.add(id);return id;
         }
-        void bloque(SintaxisSemantica.Nodo n,Ambito padre,Flujo f,Contexto c,boolean nuevo){Ambito a=nuevo?new Ambito(padre,padre.nombre+"/bloque"+(++numeroAmbito)):padre;for(SintaxisSemantica.Nodo s:n.hijos){if(!f.vivo)aviso(s.token,"Instruccion inalcanzable.");sentencia(s,a,f,c);}}
+        void fnSimbolo(Funcion f,Simbolo s,int col){s.columna=col;f.simbolo=s;res.tablaFuncUsuario.add(s);}
+        Ambito ambito(Ambito padre,String nombre){res.padresAmbito.put(nombre,padre.nombre);return new Ambito(padre,nombre);}
+        void bloque(SintaxisSemantica.Nodo n,Ambito padre,Flujo f,Contexto c,boolean nuevo){Ambito a=nuevo?ambito(padre,padre.nombre+"/bloque"+(++numeroAmbito)):padre;for(SintaxisSemantica.Nodo s:n.hijos){if(!f.vivo)aviso(s.token,"Instruccion inalcanzable.");sentencia(s,a,f,c);}}
         Flujo unir(List<Flujo> fs,Flujo base){
             List<Flujo> vivos=new ArrayList<>();for(Flujo f:fs)if(f.vivo)vivos.add(f);
             if(vivos.isEmpty()){Flujo r=base.copia();r.vivo=false;return r;}
@@ -143,9 +164,10 @@ public final class AnalizadorSemantico {
             case "declaracion":{
                 Valor v=n.hijos.isEmpty()?null:expr(n.hijos.get(0),a,f,c,n.tipo);
                 Id s=declarar(n,a,n.constante,n.constante?"CONSTANTE":"VARIABLE",globales.get(n));
+                s.valorInicial=v==null?"Sin inicializador":!v.conocido()||!basico(v.tipo)?"Depende de ejecución":v.dato instanceof String?"Conocido: \""+Analizador.visible((String)v.dato)+"\"":v.dato instanceof Boolean?Boolean.TRUE.equals(v.dato)?"Conocido: verdadero":"Conocido: falso":"Conocido: "+v.dato;
                 if(v!=null){exigirTipo(n.token,n.tipo,v.tipo,"Inicializacion de "+n.nombre);f.valores.put(s,new Valor(n.tipo,v.dato));}break;
             }
-            case "modelo":{Id id=declarar(n,a,false,"MODELO",globales.get(n));ModeloInfo mi=comprobarModelo(n,a,f,c);f.valores.put(id,new Valor(n.tipo,mi));break;}
+            case "modelo":{Id id=declarar(n,a,false,"MODELO",globales.get(n));if(!n.tipo.nombre.equals("er"))res.padresAmbito.put(a.nombre+"/"+n.nombre,a.nombre);ModeloInfo mi=comprobarModelo(n,a,f,c);f.valores.put(id,new Valor(n.tipo,mi));break;}
             case "asignacion":{
                 SintaxisSemantica.Nodo dst=n.hijos.get(0);Id raiz=raiz(dst,a);Valor izq=destino(dst,a,f,c);Valor der=expr(n.hijos.get(1),a,f,c,izq.tipo);
                 exigirTipo(n.token,izq.tipo,der.tipo,"Asignacion");if(raiz!=null&&raiz.fijo)error(dst.token,"CONSTANTE","No se puede modificar "+raiz.nombre+" ni su contenido.");
@@ -162,11 +184,11 @@ public final class AnalizadorSemantico {
                 SintaxisSemantica.Tipo esperado=n.clase.equals("mientras")?LOGICO:n.clase.equals("repetir")?ENTERO:null;
                 Valor v=expr(n.hijos.get(0),a,f,c,esperado);if(esperado!=null)exigirTipo(n.token,esperado,v.tipo,n.clase);
                 if(n.clase.equals("repetir")&&v.dato instanceof BigInteger&&((BigInteger)v.dato).signum()<0)error(n.token,"CANTIDAD","repetir exige un entero no negativo.");
-                Contexto cc=c.copia();cc.ciclos++;cc.salidas=new ArrayList<>();cc.continuaciones=new ArrayList<>();Flujo cuerpo=f.copia();Ambito ca=new Ambito(a,a.nombre+"/ciclo"+(++numeroAmbito));
+                Contexto cc=c.copia();cc.ciclos++;cc.salidas=new ArrayList<>();cc.continuaciones=new ArrayList<>();Flujo cuerpo=f.copia();Ambito ca=ambito(a,a.nombre+"/ciclo"+(++numeroAmbito));
                 if(n.clase.equals("para")){
                     SintaxisSemantica.Tipo elemento=v.tipo.equals(CADENA)?SIMBOLO:v.tipo.equals(ALFABETO)?SIMBOLO:Arrays.asList("arreglo","lista","conjunto").contains(v.tipo.nombre)?v.tipo.args.get(0):ERROR;
                     if(elemento.equals(ERROR)&&!v.tipo.equals(ERROR))error(n.token,"RECORRIDO","para cada admite cadena, arreglo, lista, conjunto o alfabeto.");
-                    SintaxisSemantica.Nodo iter=new SintaxisSemantica.Nodo("parametro",n.token);iter.nombre=n.nombre;iter.tipo=elemento;Id id=declarar(iter,ca,false,"ITERADOR",null);cuerpo.valores.put(id,new Valor(elemento));
+                    SintaxisSemantica.Nodo iter=new SintaxisSemantica.Nodo("parametro",n.token);iter.identificador=n.identificador;iter.nombre=n.nombre;iter.tipo=elemento;Id id=declarar(iter,ca,false,"ITERADOR",null);id.valorInicial="Depende de ejecución";cuerpo.valores.put(id,new Valor(elemento));
                     Id r=raiz(n.hijos.get(0),a);if(r!=null)cc.recorridos.add(r);
                 }
                 invalidarModificadas(n.hijos.get(1),a,cuerpo);bloque(n.hijos.get(1),ca,cuerpo,cc,false);
@@ -207,21 +229,30 @@ public final class AnalizadorSemantico {
         }
         Id raiz(SintaxisSemantica.Nodo n,Ambito a){if(n.clase.equals("id"))return a.buscar(n.nombre);if(n.clase.equals("indice")||n.clase.equals("propiedad"))return raiz(n.hijos.get(0),a);return null;}
         Valor destino(SintaxisSemantica.Nodo n,Ambito a,Flujo f,Contexto c){
-            if(n.clase.equals("id")){Id id=a.buscar(n.nombre);if(id==null){error(n.token,"NO_DECLARADO","Variable no declarada: "+n.nombre);return new Valor(ERROR);}return new Valor(id.t);}
-            if(n.clase.equals("indice")){Valor base=expr(n.hijos.get(0),a,f,c,null);Valor indice=expr(n.hijos.get(1),a,f,c,null);if(base.tipo.equals(CADENA))error(n.token,"INMUTABLE","No se puede modificar una cadena por indice.");return indice(n,base,indice,true);}
+            if(n.clase.equals("id")){Id id=a.buscar(n.nombre);if(id==null){error(n.token,"NO_DECLARADO","Variable no declarada: "+n.nombre);return new Valor(ERROR);}res.referencias.add(new Referencia(n.token,id,a.nombre,"Escritura"));res.tiposExpresion.put(n,id.tipo);return new Valor(id.t);}
+            if(n.clase.equals("indice")){Valor base=expr(n.hijos.get(0),a,f,c,null);Valor indice=expr(n.hijos.get(1),a,f,c,null);if(base.tipo.equals(CADENA))error(n.token,"INMUTABLE","No se puede modificar una cadena por indice.");Valor v=indice(n,base,indice,true);res.tiposExpresion.put(n,v.tipo.toString());return v;}
             error(n.token,"DESTINO","Las propiedades de modelos y resultados son de solo lectura.");return expr(n,a,f,c,null);
         }
         Valor expr(SintaxisSemantica.Nodo n,Ambito a,Flujo f,Contexto c,SintaxisSemantica.Tipo esperado){
+            Valor v=exprInterna(n,a,f,c,esperado);res.tiposExpresion.put(n,v.tipo.toString());
+            if(!c.soloTipos&&!sinValorEstable.contains(n)&&numero(v.tipo)){
+                String valor=v.conocido()?v.dato.toString():null;String anterior=res.valoresNumericos.get(n);
+                if(valor==null||anterior!=null&&!anterior.equals(valor)){sinValorEstable.add(n);res.valoresNumericos.remove(n);}else res.valoresNumericos.put(n,valor);
+            }
+            return v;
+        }
+        Valor exprInterna(SintaxisSemantica.Nodo n,Ambito a,Flujo f,Contexto c,SintaxisSemantica.Tipo esperado){
             switch(n.clase){
             case "id":{
                 Id id=a.buscar(n.nombre);if(id==null){error(n.token,"NO_DECLARADO","Identificador no declarado: "+n.nombre);return new Valor(ERROR);}
+                res.referencias.add(new Referencia(n.token,id,a.nombre,"Lectura"));
                 if(c.funcion!=null&&id.global&&!f.escritos.contains(id)&&!c.soloTipos&&f.vivo)c.funcion.requiere.add(id);
                 if(!f.valores.containsKey(id)){if(!c.soloTipos&&f.vivo)error(n.token,"SIN_VALOR","La variable "+n.nombre+" puede usarse antes de recibir un valor.");return new Valor(id.t);}
                 return f.valores.get(id);
             }
             case "literal":return literal(n.token);
             case "unaria":{
-                if(n.nombre.equals("-")&&n.hijos.get(0).clase.equals("literal")&&n.hijos.get(0).token.kind==KleiaConstants.NUM_ENTERO){BigInteger x=new BigInteger(n.hijos.get(0).token.image).negate();rango(n.token,ENTERO,x);return new Valor(ENTERO,x);}
+                if(n.nombre.equals("-")&&n.hijos.get(0).clase.equals("literal")&&n.hijos.get(0).token.kind==KleiaConstants.NUM_ENTERO){res.tiposExpresion.put(n.hijos.get(0),"entero");BigInteger x=new BigInteger(n.hijos.get(0).token.image).negate();rango(n.token,ENTERO,x);return new Valor(ENTERO,x);}
                 Valor v=expr(n.hijos.get(0),a,f,c,null);
                 if(n.nombre.equals("!")){exigirTipo(n.token,LOGICO,v.tipo,"Negacion");return new Valor(LOGICO,v.dato instanceof Boolean?!((Boolean)v.dato):NO_VALOR);}
                 if(!numero(v.tipo)&&!v.tipo.equals(ERROR))error(n.token,"OPERADOR","El signo unario requiere un numero.");
@@ -322,7 +353,7 @@ public final class AnalizadorSemantico {
                 if(esperado==null||!esperado.nombre.equals(nombre)){error(n.token,"CONSTRUCTOR","El constructor vacio "+nombre+"() necesita un tipo contextual "+nombre+"<T>.");return new Valor(ERROR);}return new Valor(esperado,new ArrayList<>());
             }
             Funcion fn=funciones.get(nombre);
-            if(fn!=null)res.tablaUso.add(new Simbolo(nombre,fn.retorno.toString(),fn.nodo!=null?"FUNCION_USUARIO":"NATIVA","global",n.token.beginLine,fn.tipos.toString()));
+            if(fn!=null){res.tiposExpresion.put(n.hijos.get(0),"función → "+fn.retorno);if(fn.simbolo!=null)res.referencias.add(new Referencia(n.hijos.get(0).token,fn.simbolo,a.nombre,"Llamada"));res.tablaUso.add(new Simbolo(nombre,fn.retorno.toString(),fn.nodo!=null?"FUNCION_USUARIO":"NATIVA","global",n.token.beginLine,fn.tipos.toString()));}
             if(fn==null){for(int j=1;j<n.hijos.size();j++)expr(n.hijos.get(j),a,f,c,null);error(n.token,"FUNCION","Funcion no definida: "+nombre);return new Valor(ERROR);}
             if(a.buscar(nombre)!=null)error(n.token,"LLAMADA","El identificador "+nombre+" designa una variable, no una funcion.");
             List<Valor> vs=new ArrayList<>();for(int j=1;j<n.hijos.size();j++){
@@ -437,7 +468,8 @@ public final class AnalizadorSemantico {
                 Set<String> alcanzables=new HashSet<>();alcanzables.add(m.inicial.image);do{cambio=false;for(String x:new ArrayList<>(alcanzables))for(List<Token> alt:alternativas.getOrDefault(x,Collections.emptyList()))for(Token tok:alt)if(tok.kind==KleiaConstants.ID&&alcanzables.add(tok.image))cambio=true;}while(cambio);
                 for(String x:nt)if(!alcanzables.contains(x))aviso(n.token,"No terminal inalcanzable: "+x);
                 boolean derecha=true,izquierda=true;for(SintaxisSemantica.Produccion p:m.producciones)for(List<Token> alt:p.alternativas){int pos=-1,count=0;for(int j=0;j<alt.size();j++)if(alt.get(j).kind==KleiaConstants.ID){count++;pos=j;}if(count>1){derecha=false;izquierda=false;}else if(count==1){if(pos!=alt.size()-1)derecha=false;if(pos!=0)izquierda=false;}}
-                aviso(n.token,"Gramatica "+n.nombre+": "+(derecha||izquierda?"regular por su forma lineal consistente.":"libre de contexto; no tiene forma regular lineal consistente."));return info;
+                 String clasificacion=derecha||izquierda?"regular por su forma lineal consistente.":"libre de contexto; no tiene forma regular lineal consistente.";
+                 res.clasificacionesGramatica.put(n.nombre,clasificacion);aviso(n.token,"Gramatica "+n.nombre+": "+clasificacion);return info;
             }
             SintaxisSemantica.Nodo ref=new SintaxisSemantica.Nodo("id",m.alfabeto);ref.nombre=m.alfabeto.image;Valor alpha=expr(ref,a,f,c,ALFABETO);exigirTipo(m.alfabeto,ALFABETO,alpha.tipo,"Alfabeto del modelo");
             Set<String> sigma=null;if(alpha.dato instanceof List){sigma=new LinkedHashSet<>();for(Object x:(List<?>)alpha.dato)sigma.add(String.valueOf(x));}
@@ -462,7 +494,11 @@ public final class AnalizadorSemantico {
         ordenarTablas(c.res);
         return c.res;
     }
+    static ResultadoSemantico analizar(SintaxisSemantica.Nodo raiz){
+        Comprobador c=new Comprobador();c.ejecutar(raiz);ordenarTablas(c.res);return c.res;
+    }
     /** Tablas ordenadas por linea y nombre para presentacion consistente. */
+    static ResultadoSemantico catalogoFijo(){var r=new Comprobador().res;ordenarTablas(r);return r;}
     static void ordenarTablas(ResultadoSemantico r){
         java.util.Collections.sort(r.tablaFija,(a,b)->a.nombre.compareToIgnoreCase(b.nombre));
         java.util.Collections.sort(r.tablaId,(a,b)->a.linea!=b.linea?a.linea-b.linea:a.nombre.compareToIgnoreCase(b.nombre));

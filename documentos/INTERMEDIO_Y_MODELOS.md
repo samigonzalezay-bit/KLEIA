@@ -66,9 +66,9 @@ por JavaCC. Las cuatro salidas provienen de la misma lista de instrucciones:
 2. **Cuadruplos:** indice, operador, argumento 1, argumento 2, resultado y linea fuente.
 3. **Tripletas:** indice, operador y dos argumentos. Los valores temporales de una
    sola definicion se referencian con `(indice)`. STORE escribe variables o ranuras
-   temporales mutables; no se ocultan asignaciones en un campo de resultado extra.
+   temporales mutables; no se ocultan asignaciones en un campo de resultado extra. Los saltos referencian el índice de `LABEL` y `PARAM_DEF` conserva el destino y el tipo en su segundo argumento.
 4. **Tripletas indirectas:** almacen de tripletas y tabla separada `pN -> (N)`.
-   El orden inicial es identidad; no se anuncia una optimizacion o reordenamiento inexistente.
+   La tabla de punteros conserva el orden estático del IR de entrada; una rama o ciclo determina el orden real durante la ejecución. Se puede regenerar la representación sobre el IR optimizado.
 
 Las etiquetas de salto son simbolicas y estan definidas en LABEL. Los nombres de variables
 incluyen un sufijo de ambito; `$tN` identifica temporales internos y no colisiona con KLEIA.
