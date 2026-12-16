@@ -7,7 +7,7 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.text.*;
 
 final class VistasCodigo {
-    private static final Highlighter.HighlightPainter COLOR=new DefaultHighlighter.DefaultHighlightPainter(EstiloKleia.SELECCION.brighter());
+    private static final Highlighter.HighlightPainter COLOR=new DefaultHighlighter.DefaultHighlightPainter(new Color(210,225,255));
     private static int offset(JTextArea a,int l,int c)throws BadLocationException{
         int fila=Math.max(0,Math.min(a.getLineCount()-1,l-1));return Math.min(a.getLineEndOffset(fila),a.getLineStartOffset(fila)+Math.max(0,c-1));
     }

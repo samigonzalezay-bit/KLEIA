@@ -1,0 +1,38 @@
+// =========================================================================
+// EXPOSICION FINAL - EJERCICIO 5: EXPRESION ARITMETICA, OPTIMIZACION Y PILA
+// Demuestra precedencia en AST, plegado de constantes, reduccion de fuerza
+// en ciclos, arreglos estaticos y recursion con marcos BP/SP en Intel 8086.
+// =========================================================================
+programa Expo05_Aritmetica {
+    funcion potencia(entero base, entero exp) -> entero {
+        si (exp <= 0) {
+            retornar 1;
+        }
+        retornar base * potencia(base, exp - 1);
+    }
+
+    // Expresion con precedencia y plegado de constantes: 4 + 3 * (10 - 6) = 16
+    entero valorBase = 4 + 3 * (10 - 6);
+    entero bono = valorBase + 0;
+    entero pot = potencia(2, 4);
+
+    // Arreglo estatico y acumuladores para el ciclo
+    arreglo<entero> pesos = [10, 20, 30];
+    entero i = 0;
+    entero acumulado = 0;
+    entero totalFinal = 0;
+
+    mostrar("=== EJERCICIO 5: ARITMETICA, OPTIMIZACION Y 8086 ===");
+    mostrar("Expresion 4 + 3 * (10 - 6) = " + aCadena(bono));
+    mostrar("Potencia recursiva 2^4     = " + aCadena(pot));
+
+    mientras (i < 3) {
+        entero doble = pesos[i] * 2;
+        acumulado = acumulado + doble;
+        i = i + 1;
+    }
+
+    totalFinal = acumulado + bono + (pot % 5);
+    mostrar("Suma de pesos duplicados   = " + aCadena(acumulado));
+    mostrar("Total final calculado      = " + aCadena(totalFinal));
+}

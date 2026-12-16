@@ -36,7 +36,7 @@ final class DiagramaKleia extends JComponent {
     private Consumer<Nodo> seleccion=n->{};
     DiagramaKleia(){
         setPreferredSize(new Dimension(480,260));
-        setFont(EstiloKleia.fuente(12,true));setOpaque(true);setBackground(EstiloKleia.NAVY);setToolTipText("");
+        setFont(EstiloKleia.fuente(12,true));setOpaque(true);setBackground(new Color(250,252,255));setToolTipText("");
         MouseAdapter m=new MouseAdapter(){
             public void mousePressed(MouseEvent e){inicio=anterior=e.getPoint();}
             public void mouseDragged(MouseEvent e){if(anterior==null)return;auto=false;x+=e.getX()-anterior.x;y+=e.getY()-anterior.y;anterior=e.getPoint();repaint();}
@@ -55,6 +55,11 @@ final class DiagramaKleia extends JComponent {
             else if(a.a==a.b)r=r.createUnion(new Rectangle2D.Double(a.a.x-w,a.a.y-a.a.h/2-58,w*2,44));}
         limites=r==null?new Rectangle2D.Double(0,0,100,100):r;ajustar();
     }
+    void acercar(){zoom(1.28,getWidth()/2.0,getHeight()/2.0);}
+    void alejar(){zoom(1/1.28,getWidth()/2.0,getHeight()/2.0);}
+    void ajustarVista(){ajustar();}
+    void exportarPNG(){exportar();}
+    void ampliarVista(JPanel origen){ampliar(origen);}
     private void ajustar(){auto=true;encuadrar();repaint();}
     private void encuadrar(){if(getWidth()<=0||getHeight()<=0)return;zoom=Math.min(1.25,Math.min(getWidth()/limites.getWidth(),getHeight()/limites.getHeight()));x=getWidth()/2.0-zoom*limites.getCenterX();y=getHeight()/2.0-zoom*limites.getCenterY();}
     void seguir(Nodo n){if(!auto)enfocar(n);}
@@ -69,7 +74,7 @@ final class DiagramaKleia extends JComponent {
         p.add(compacto?herramientas:barra(herramientas),BorderLayout.NORTH);p.add(this);return p;
     }
     private JPanel herramientas(){
-        JPanel herramientas=new JPanel(new FlowLayout(FlowLayout.LEFT,5,1));
+        JPanel herramientas=new JPanel(new FlowLayout(FlowLayout.LEFT,5,1));herramientas.setBackground(EstiloKleia.PANEL);
         herramientas.add(boton("−",()->zoom(1/1.3,getWidth()/2.0,getHeight()/2.0)));
         herramientas.add(boton("+",()->zoom(1.3,getWidth()/2.0,getHeight()/2.0)));
         herramientas.add(boton("Ajustar",this::ajustar));herramientas.add(boton("Exportar PNG",this::exportar));
@@ -98,14 +103,14 @@ final class DiagramaKleia extends JComponent {
         if(destino.exists()&&JOptionPane.showConfirmDialog(this,"¿Sobrescribir "+destino.getName()+"?","Exportar",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
         try{ImageIO.write(imagen(),"png",destino);}catch(java.io.IOException ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"Exportar",JOptionPane.ERROR_MESSAGE);}
     }
-    static JButton boton(String texto,Runnable r){JButton b=new JButton(texto);b.setForeground(EstiloKleia.TEXTO);b.setMargin(new Insets(2,7,2,7));b.addActionListener(e->r.run());return b;}
+    static JButton boton(String texto,Runnable r){JButton b=new JButton(texto);b.setBackground(Color.WHITE);b.setForeground(EstiloKleia.TEXTO);b.setFocusPainted(false);b.setMargin(new Insets(2,8,2,8));b.addActionListener(e->r.run());return b;}
     @Override protected void paintComponent(Graphics g){if(auto)encuadrar();Graphics2D a=(Graphics2D)g.create();a.setColor(getBackground());a.fillRect(0,0,getWidth(),getHeight());a.translate(x,y);a.scale(zoom,zoom);dibujar(a);a.dispose();}
     private void dibujar(Graphics2D g){
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
         double escala=Math.max(0.0001,g.getTransform().getScaleX());
         Font base=getFont();g.setFont(base.deriveFont((float)Math.max(base.getSize2D(),10.5/escala)));
         float grosorActivo=(float)Math.max(1.8,3.4/escala);
-        for(Arista a:aristas){Nodo n=a.a,m=a.b;if(aristasVisibles!=null&&!aristasVisibles.contains(a)||visibles!=null&&(!visibles.contains(n)||!visibles.contains(m)))continue;g.setColor(recorridas.contains(a)?ACTIVO:a.color.brighter());g.setStroke(new BasicStroke(recorridas.contains(a)?grosorActivo:1.35f));
+        for(Arista a:aristas){Nodo n=a.a,m=a.b;if(aristasVisibles!=null&&!aristasVisibles.contains(a)||visibles!=null&&(!visibles.contains(n)||!visibles.contains(m)))continue;g.setColor(recorridas.contains(a)?ACTIVO:a.color);g.setStroke(new BasicStroke(recorridas.contains(a)?grosorActivo:1.55f));
             if(n==m){double h=n.h/2;Point2D p=n.borde(n.x-20,n.y-h),q=n.borde(n.x+20,n.y-h);
                 g.draw(new CubicCurve2D.Double(p.getX(),p.getY(),n.x-53,n.y-h-47,n.x+53,n.y-h-47,q.getX(),q.getY()));
                 flecha(g,n.x+53,n.y-h-47,q.getX(),q.getY());etiqueta(g,a.texto,n.x,n.y-h-39,true);
@@ -114,14 +119,17 @@ final class DiagramaKleia extends JComponent {
                 etiqueta(g,a.texto,(p.getX()+2*vx+q.getX())/4,(p.getY()+2*vy+q.getY())/4,true);
             }else{Point2D p=n.borde(m.x,m.y),q=m.borde(n.x,n.y);g.draw(new Line2D.Double(p,q));flecha(g,p.getX(),p.getY(),q.getX(),q.getY());etiqueta(g,a.texto,(p.getX()+q.getX())/2,(p.getY()+q.getY())/2,true);}
         }
-        for(Nodo n:nodos){if(visibles!=null&&!visibles.contains(n))continue;boolean activo=activos.contains(n);Color c=activo?ACTIVO:n.color.brighter();g.setColor(new Color(c.getRed(),c.getGreen(),c.getBlue(),activo?55:22));
-            g.fill(n.forma(0));g.setColor(c);g.setStroke(new BasicStroke(activo?grosorActivo:1.7f));g.draw(n.forma(0));if(n.acepta)g.draw(n.forma(5));
-            if(n.inicial){double a=n.x-n.w/2;g.draw(new Line2D.Double(a-33,n.y,a,n.y));flecha(g,a-33,n.y,a,n.y);}
+        for(Nodo n:nodos){if(visibles!=null&&!visibles.contains(n))continue;boolean activo=activos.contains(n);Color c=activo?ACTIVO:n.color;
+            g.setColor(Color.WHITE);g.fill(n.forma(0));
+            g.setColor(new Color(c.getRed(),c.getGreen(),c.getBlue(),activo?42:18));g.fill(n.forma(0));
+            g.setColor(c);g.setStroke(new BasicStroke(activo?grosorActivo:1.85f));g.draw(n.forma(0));
+            if(n.acepta)g.draw(n.forma(5));
+            if(n.inicial){double a=n.x-n.w/2;g.draw(new Line2D.Double(a-36,n.y,a,n.y));flecha(g,a-36,n.y,a,n.y);}
             String[] ls=n.texto.split("\n",-1);g.setColor(EstiloKleia.TEXTO);for(int k=0;k<ls.length;k++)etiqueta(g,ls[k],n.x,n.y+4+(k-(ls.length-1)/2.0)*15,false);
         }
     }
     private static void flecha(Graphics2D g,double x,double y,double tx,double ty){double a=Math.atan2(ty-y,tx-x);Path2D p=new Path2D.Double();p.moveTo(tx,ty);p.lineTo(tx-10*Math.cos(a-.43),ty-10*Math.sin(a-.43));p.lineTo(tx-10*Math.cos(a+.43),ty-10*Math.sin(a+.43));p.closePath();g.fill(p);}
-    private static void etiqueta(Graphics2D g,String s,double x,double y,boolean fondo){if(s.isEmpty())return;int w=g.getFontMetrics().stringWidth(s);Color c=g.getColor();if(fondo){g.setColor(EstiloKleia.NAVY);g.fill(new Rectangle2D.Double(x-w/2.0-3,y-11,w+6,15));g.setColor(c.equals(ACTIVO)?ACTIVO:EstiloKleia.TEXTO);}g.drawString(s,(float)(x-w/2.0),(float)y);g.setColor(c);}
+    private static void etiqueta(Graphics2D g,String s,double x,double y,boolean fondo){if(s.isEmpty())return;int w=g.getFontMetrics().stringWidth(s);Color c=g.getColor();if(fondo){RoundRectangle2D pill=new RoundRectangle2D.Double(x-w/2.0-5,y-12,w+10,16,7,7);g.setColor(Color.WHITE);g.fill(pill);g.setColor(EstiloKleia.BORDE);g.setStroke(new BasicStroke(1f));g.draw(pill);g.setColor(c.equals(ACTIVO)?ACTIVO:EstiloKleia.TEXTO);}g.drawString(s,(float)(x-w/2.0),(float)y);g.setColor(c);}
 
     /** Árbol ordenado: asigna a cada subárbol espacio para todas sus hojas y etiquetas. */
     static <T> Map<T,Nodo> arbol(DiagramaKleia d,T raiz,java.util.function.Function<T,List<T>> hijos,java.util.function.Function<T,String> texto){

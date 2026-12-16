@@ -1,0 +1,36 @@
+// =========================================================================
+// EXPOSICION FINAL - EJERCICIO 4: GRAMATICA LIBRE DE CONTEXTO (GLC)
+// Lenguaje clasico no regular: parentesis anidados y concatenados.
+// Produccion: S -> '(' S ')' S | epsilon
+// =========================================================================
+programa Expo04_Gramatica {
+    gramatica Parentesis {
+        terminales: {'(', ')'};
+        no_terminales: {S};
+        inicio: S;
+        producciones {
+            S -> '(' S ')' S | epsilon;
+        }
+    }
+
+    funcion evaluarBalance(cadena expr, logico pertenece) -> entero {
+        si (pertenece) {
+            mostrar("  [BALANCEADA]    \"" + expr + "\" pertenece a L(Parentesis)");
+            retornar 1;
+        } sino {
+            mostrar("  [DESBALANCEADA] \"" + expr + "\" NO pertenece a L(Parentesis)");
+            retornar 0;
+        }
+    }
+
+    mostrar("=== EJERCICIO 4: GRAMATICA (Parentesis Balanceados) ===");
+    entero correctas = 0;
+
+    correctas = correctas + evaluarBalance("()",     reconocerGramatica(Parentesis, "()"));
+    correctas = correctas + evaluarBalance("(()())", reconocerGramatica(Parentesis, "(()())"));
+    correctas = correctas + evaluarBalance("",       reconocerGramatica(Parentesis, ""));
+    correctas = correctas + evaluarBalance("(()",    reconocerGramatica(Parentesis, "(()"));
+    correctas = correctas + evaluarBalance(")(",     reconocerGramatica(Parentesis, ")("));
+
+    mostrar("Expresiones balanceadas: " + aCadena(correctas) + " de 5");
+}
