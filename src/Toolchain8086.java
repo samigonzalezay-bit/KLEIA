@@ -1,4 +1,4 @@
-import java.io.File;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
@@ -13,7 +13,8 @@ public final class Toolchain8086 {
     public static final class Resultado {
         public boolean correcto;
         public String asm="",obj="",exe="",salida="",detalle="";
-        public int codigoSalida;
+        public int codigoSalida=-1;
+        boolean estadoDOSDisponible;
         public final List<String> errores=new ArrayList<>();
         public String resumen(){
             StringBuilder s=new StringBuilder();
@@ -28,33 +29,29 @@ public final class Toolchain8086 {
     }
 
     private static final String ASM="JWasm.exe",LINK="JWlink.exe",DOSBOX="DOSBox.exe";
+    private static final Charset DOS=Charset.forName("IBM437");
+    enum Etapa { ENSAMBLAR, ENLAZAR, EJECUTAR }
 
     private Toolchain8086(){}
 
     public static Resultado ejecutar(String fuenteAsm,String nombre,String entrada,int timeoutSegundos){
+        return procesar(fuenteAsm,nombre,entrada,timeoutSegundos,Etapa.EJECUTAR);
+    }
+    static Resultado procesar(String fuenteAsm,String nombre,String entrada,int timeoutSegundos,Etapa etapa){
         Resultado r=new Resultado();
         try{
+            if(fuenteAsm.isBlank())throw new IllegalArgumentException("No se generó ensamblador válido.");
             Path raiz=raizProyecto();
             Path jwasm=herramienta(raiz,"jwasm",ASM);
-            Path jwlink=herramienta(raiz,"jwlink",LINK);
-            Path dosbox=herramienta(raiz,"dosbox",DOSBOX);
             String base=limpiarNombre(nombre);
-            Path dir=raiz.resolve("build").resolve("8086").resolve(base+"_"+System.currentTimeMillis());
-            Files.createDirectories(dir);
+            Path artefactos=Files.createDirectories(raiz.resolve("build").resolve("8086"));
+            Path dir=Files.createTempDirectory(artefactos,base+"_");
             Path asm=dir.resolve(base+".asm");
             Path obj=dir.resolve(base+".obj");
             Path exe=dir.resolve(base+".exe");
             Path log=dir.resolve("herramientas.log");
-            Path conf=dir.resolve("dosbox.conf");
-            Path in=dir.resolve("entrada.txt");
-            Path out=dir.resolve("salida.txt");
-            Files.write(asm,fuenteAsm.getBytes(StandardCharsets.US_ASCII));
-            String datos=entrada==null?"":entrada;
-            // La entrada de DOS debe terminar en salto de linea; si no, la lectura
-            // por consola se queda esperando un Enter que nunca llega.
-            if(!datos.isEmpty()&&!datos.endsWith("\n")&&!datos.endsWith("\r"))datos=datos+"\r\n";
-            Files.write(in,datos.getBytes(StandardCharsets.ISO_8859_1));
-            r.asm=asm.toString();r.obj=obj.toString();r.exe=exe.toString();
+            Files.writeString(asm,fuenteAsm,StandardCharsets.US_ASCII);
+            r.asm=asm.toString();
 
             // 1) Ensamblado: .ASM -> .OBJ (OMF de 16 bits).
             List<String> cmdAsm=Arrays.asList(jwasm.toString(),"-q","-omf","-Fo"+obj.toString(),asm.toString());
@@ -66,8 +63,11 @@ public final class Toolchain8086 {
                 r.detalle="JWasm (codigo "+e1+")\n"+log1;
                 return r;
             }
+            r.obj=obj.toString();r.detalle="JWasm: correcto";
+            if(etapa==Etapa.ENSAMBLAR){r.correcto=true;return r;}
 
             // 2) Enlazado: .OBJ -> .EXE DOS.
+            Path jwlink=herramienta(raiz,"jwlink",LINK);
             List<String> cmdLink=Arrays.asList(jwlink.toString(),"format","dos","file",comillas(obj.toString()),"name",comillas(exe.toString()));
             int e2=ejecutarProceso(cmdLink,raiz,log,30);
             String log2=leer(log);
@@ -77,13 +77,48 @@ public final class Toolchain8086 {
                 r.detalle="JWlink (codigo "+e2+")\n"+log2;
                 return r;
             }
+            r.exe=exe.toString();r.detalle+="\nJWlink: correcto";
+            if(etapa==Etapa.ENLAZAR){r.correcto=true;return r;}
+
+            return ejecutarEnDOS(raiz,dir,base,entrada,timeoutSegundos,r);
+        }catch(Exception ex){
+            r.correcto=false;r.errores.add(ex.getMessage()==null?ex.toString():ex.getMessage());
+            r.detalle+="\nNo se pudo completar el flujo .ASM → .OBJ → .EXE → ejecución.";
+            return r;
+        }
+    }
+
+    /** Montaje independiente para reusar los mismos bytes del EXE sin modificar artefactos previos. */
+    static Resultado repetir(Resultado anterior,String entrada,int timeoutSegundos){
+        Resultado r=new Resultado();r.asm=anterior.asm;r.obj=anterior.obj;r.exe=anterior.exe;
+        try{
+            if(r.exe.isEmpty())throw new IllegalArgumentException("No hay un EXE enlazado.");
+            Path exe=Path.of(r.exe),raiz=raizProyecto();
+            Path dir=Files.createTempDirectory(raiz.resolve("build/8086"),"repetir_");
+            Files.copy(exe,dir.resolve(exe.getFileName()));
+            r.detalle="EXE reutilizado; no se ensambló ni se enlazó de nuevo.";
+            return ejecutarEnDOS(raiz,dir,exe.getFileName().toString().replaceFirst("\\.exe$",""),entrada,timeoutSegundos,r);
+        }catch(Exception ex){r.errores.add(ex.getMessage()==null?ex.toString():ex.getMessage());return r;}
+    }
+
+    private static Resultado ejecutarEnDOS(Path raiz,Path dir,String base,String entrada,int timeoutSegundos,Resultado r)throws Exception{
+            Path conf=dir.resolve("dosbox.conf"),in=dir.resolve("entrada.txt");
 
             // 3) Ejecucion real en DOSBox, con entrada y salida redirigidas.
-            Files.deleteIfExists(out);
+            Path dosbox=herramienta(raiz,"dosbox",DOSBOX);
+            String datos=(entrada==null?"":entrada).replace("\r\n","\n").replace('\r','\n');
+            if(!datos.isEmpty()&&!datos.endsWith("\n"))datos+="\n";
+            if(!DOS.newEncoder().canEncode(datos))throw new IllegalArgumentException("La entrada contiene caracteres fuera de CP437.");
+            Files.writeString(in,datos.replace("\n","\r\n"),DOS);
+            StringBuilder lote=new StringBuilder("@echo off\r\n").append(base).append(".exe < entrada.txt > salida.txt\r\n");
+            lote.append("if errorlevel 9 goto FIN\r\n");
+            for(int k=8;k>=1;k--)lote.append("if errorlevel ").append(k).append(" goto E").append(k).append("\r\n");
+            for(int k=0;k<=8;k++)lote.append(":E").append(k).append("\r\necho ").append(k).append(">status.txt\r\ngoto FIN\r\n");
+            Files.writeString(dir.resolve("RUN.BAT"),lote.append(":FIN\r\n").toString(),StandardCharsets.US_ASCII);
             String cfg="[sdl]\nfullscreen=false\n\n[autoexec]\n"
                 +"mount c "+comillas(dir.toString())+"\n"
                 +"c:\n"
-                +base+".exe < entrada.txt > salida.txt\n"
+                +"call RUN.BAT\n"
                 +"exit\n";
             Files.write(conf,cfg.getBytes(StandardCharsets.ISO_8859_1));
             Path doslog=dir.resolve("dosbox.log");
@@ -96,48 +131,25 @@ public final class Toolchain8086 {
 
             Path real=buscarIgnorandoMayusculas(dir,"salida.txt");
             if(real!=null){
-                r.salida=new String(Files.readAllBytes(real),StandardCharsets.ISO_8859_1);
+                r.salida=Files.readString(real,DOS);
             }
-            String bajo=r.salida.toLowerCase(Locale.ROOT);
-            boolean errorDos=bajo.contains("illegal command")||bajo.contains("bad command")||bajo.contains("file not found");
-            r.correcto=e3==0&&real!=null&&!errorDos;
-            r.codigoSalida=e3;
+            Path estado=buscarIgnorandoMayusculas(dir,"status.txt");
+            String codigo=estado==null?"":leer(estado);
+            r.codigoSalida=e3!=0?e3:codigo.matches("[0-8]")?Integer.parseInt(codigo):-1;
+            r.estadoDOSDisponible=e3==0&&codigo.matches("[0-8]");
+            r.correcto=e3==0&&real!=null&&r.codigoSalida==0;
             if(e3!=0)r.errores.add("DOSBox termino con codigo "+e3+".");
             if(real==null)r.errores.add("El programa no genero salida (revisa el ejecutable o un posible cuelgue).");
-            if(errorDos)r.errores.add("DOSBox no pudo invocar el ejecutable generado.");
-            r.detalle="JWasm: correcto\nJWlink: correcto\nDOSBox: codigo "+e3+
+            if(r.codigoSalida<0)r.errores.add("El programa no devolvió un estado DOS verificable.");
+            if(e3==0&&r.codigoSalida>0)r.errores.add(List.of("","Entero fuera del rango 8086.","Residuo con divisor cero.","Pila insuficiente.","Entrada inválida o agotada.","Cadena superior a 255 bytes.","Índice de arreglo fuera de rango.","repetir requiere una cantidad no negativa.","Reconocimiento inconcluso: se superó el límite de longitud o trabajo del reconocedor de gramáticas.").get(r.codigoSalida));
+            r.detalle+="\nDOSBox: codigo "+e3+
                 (log3.isEmpty()?"":("\n"+log3));
             return r;
-        }catch(Exception ex){
-            r.correcto=false;r.errores.add(ex.getMessage()==null?ex.toString():ex.getMessage());
-            r.detalle="No se pudo completar el flujo .ASM -> .OBJ -> .EXE -> ejecucion.";
-            return r;
-        }
     }
 
     /** Solo genera .OBJ y .EXE, sin ejecutar (usado por las pruebas). */
     public static Resultado compilar(String fuenteAsm,String nombre){
-        Resultado r=new Resultado();
-        try{
-            Path raiz=raizProyecto();
-            Path jwasm=herramienta(raiz,"jwasm",ASM);
-            Path jwlink=herramienta(raiz,"jwlink",LINK);
-            String base=limpiarNombre(nombre);
-            Path dir=raiz.resolve("build").resolve("8086").resolve(base+"_"+System.currentTimeMillis());
-            Files.createDirectories(dir);
-            Path asm=dir.resolve(base+".asm"),obj=dir.resolve(base+".obj"),exe=dir.resolve(base+".exe"),log=dir.resolve("herramientas.log");
-            Files.write(asm,fuenteAsm.getBytes(StandardCharsets.US_ASCII));
-            r.asm=asm.toString();r.obj=obj.toString();r.exe=exe.toString();
-            int e1=ejecutarProceso(Arrays.asList(jwasm.toString(),"-q","-omf","-Fo"+obj.toString(),asm.toString()),raiz,log,30);
-            if(e1!=0||!Files.exists(obj)){r.errores.add("Fallo JWasm.");r.detalle=leer(log);return r;}
-            int e2=ejecutarProceso(Arrays.asList(jwlink.toString(),"format","dos","file",comillas(obj.toString()),"name",comillas(exe.toString())),raiz,log,30);
-            if(e2!=0||!Files.exists(exe)){r.errores.add("Fallo JWlink.");r.detalle=leer(log);return r;}
-            r.correcto=true;
-            return r;
-        }catch(Exception ex){
-            r.errores.add(ex.getMessage()==null?ex.toString():ex.getMessage());
-            return r;
-        }
+        return procesar(fuenteAsm,nombre,"",20,Etapa.ENLAZAR);
     }
 
     // ------------------------------------------------------------------
@@ -190,7 +202,9 @@ public final class Toolchain8086 {
         pb.redirectOutput(ProcessBuilder.Redirect.to(log.toFile()));
         pb.environment().putAll(env);
         Process p=pb.start();
-        boolean termino=p.waitFor(Math.max(1,timeoutSegundos),TimeUnit.SECONDS);
+        boolean termino;
+        try{termino=p.waitFor(Math.max(1,timeoutSegundos),TimeUnit.SECONDS);}
+        catch(InterruptedException ex){p.destroyForcibly();Thread.currentThread().interrupt();throw ex;}
         if(!termino){
             p.destroyForcibly();
             p.waitFor(5,TimeUnit.SECONDS);

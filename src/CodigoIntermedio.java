@@ -7,17 +7,27 @@ import java.util.*;
 public final class CodigoIntermedio {
     public static final class Instruccion {
         public final String op, a, b, resultado;
-        public final int linea;
+        public final int linea, columna;
+        final int inicio,fin;
         Instruccion(String op, String a, String b, String r, int linea) {
-            this.op=op; this.a=a; this.b=b; resultado=r; this.linea=linea;
+            this(op,a,b,r,linea,0);
+        }
+        Instruccion(String op, String a, String b, String r, int linea,int columna) {
+            this(op,a,b,r,linea,columna,-1,-1);
+        }
+        Instruccion(String op,String a,String b,String r,int linea,int columna,int inicio,int fin){
+            this.op=op; this.a=a; this.b=b; resultado=r; this.linea=linea;this.columna=columna;this.inicio=inicio;this.fin=fin;
         }
     }
     public static final class Resultado {
         public final List<Instruccion> instrucciones;
-        Resultado(List<Instruccion> xs) { instrucciones=Collections.unmodifiableList(new ArrayList<>(xs)); }
+        final Resultado base;
+        Resultado(List<Instruccion> xs) { this(xs,null); }
+        Resultado(List<Instruccion> xs,Resultado base) { instrucciones=List.copyOf(xs);this.base=base; }
         public String tresDirecciones() {
             StringBuilder s=new StringBuilder("# Codigo de tres direcciones (IR, no ejecucion)\n");
-            for(Instruccion i:instrucciones) {
+            for(int k=0;k<instrucciones.size();k++) {
+                Instruccion i=instrucciones.get(k);
                 String text;
                 if(i.op.equals("LABEL")) text=i.resultado+":";
                 else if(i.op.equals("GOTO")) text="goto "+i.resultado;
@@ -25,7 +35,7 @@ public final class CodigoIntermedio {
                 else if(i.op.equals("COPY")) text=i.resultado+" = "+i.a;
                 else if(Arrays.asList("+","-","*","/","%","==","!=","<","<=",">",">=").contains(i.op)) text=i.resultado+" = "+i.a+" "+i.op+" "+i.b;
                 else text=(i.resultado.isEmpty()?"":i.resultado+" = ")+i.op+" "+i.a+(i.b.isEmpty()?"":", "+i.b);
-                s.append(text.trim()).append("\n");
+                s.append(k).append("\t").append(text.trim()).append("\t; L").append(i.linea).append("\n");
             }
             return s.toString();
         }
@@ -35,34 +45,40 @@ public final class CodigoIntermedio {
             return s.toString();
         }
         public String tripletas() {
-            StringBuilder s=new StringBuilder("#\tOperador\tArg1\tArg2\n");
-            for(String[] f:filasTripletas())s.append(f[0]).append('\t').append(f[1]).append('\t').append(f[2]).append('\t').append(f[3]).append('\n');
+            StringBuilder s=new StringBuilder("#\tOperador\tArg1\tArg2\tLinea\n");
+            for(String[] f:filasTripletas())s.append(String.join("\t",f)).append('\n');
             return s.toString();
         }
         /** Filas de tripletas ya calculadas: indice, operador, argumento 1 y argumento 2. */
-        private List<String[]> filasTripletas() {
+        List<String[]> filasTripletas() {
             List<String[]> filas=new ArrayList<>();
             Map<String,Integer> defs=new HashMap<>();
             Map<String,Integer> escrituras=new HashMap<>();
-            for(Instruccion i:instrucciones)if(i.resultado.startsWith("$t"))escrituras.merge(i.resultado,1,Integer::sum);
+            Map<String,Integer> etiquetas=new HashMap<>();
+            for(int k=0;k<instrucciones.size();k++){
+                Instruccion i=instrucciones.get(k);
+                if(i.resultado.startsWith("$t"))escrituras.merge(i.resultado,1,Integer::sum);
+                if(i.op.equals("LABEL"))etiquetas.put(i.resultado,k);
+            }
             for(int k=0;k<instrucciones.size();k++) {
                 Instruccion i=instrucciones.get(k);
                 String a=ref(i.a,defs), b=ref(i.b,defs), op=i.op;
                 if(!i.resultado.isEmpty()&&(!i.resultado.startsWith("$t")||escrituras.getOrDefault(i.resultado,0)>1)) {
                     // Destinos de escritura/salto no son valores calculados.
                     if(op.equals("COPY")) {b=i.resultado;op="STORE";}
-                    else if(op.equals("LABEL")||op.equals("GOTO")) a=i.resultado;
-                    else if(op.equals("IF_FALSE")) b=i.resultado;
-                    else if(op.equals("PARAM_DEF")) b=i.resultado;
+                    else if(op.equals("LABEL")) a=i.resultado;
+                    else if(op.equals("GOTO")) a=ref(i.resultado,etiquetas);
+                    else if(op.equals("IF_FALSE")) b=ref(i.resultado,etiquetas);
+                    else if(op.equals("PARAM_DEF")) b=i.resultado+": "+i.b;
                 }
-                filas.add(new String[]{String.valueOf(k),op,a,b});
+                filas.add(new String[]{String.valueOf(k),op,a,b,String.valueOf(i.linea)});
                 if(i.resultado.startsWith("$t")&&escrituras.get(i.resultado)==1) defs.put(i.resultado,k);
             }
             return filas;
         }
         private String ref(String v,Map<String,Integer> defs) { return defs.containsKey(v)?"("+defs.get(v)+")":v; }
         public String tripletasIndirectas() {
-            StringBuilder s=new StringBuilder("TABLA DE PUNTEROS (orden de ejecucion)\nPuntero\tTripleta\n");
+            StringBuilder s=new StringBuilder("TABLA DE PUNTEROS (orden estático; los saltos gobiernan el flujo)\nPuntero\tTripleta\n");
             for(int k=0;k<instrucciones.size();k++)s.append("p").append(k).append("\t(").append(k).append(")\n");
             return s.append("\nALMACEN DE TRIPLETAS\n").append(tripletas()).toString();
         }
@@ -77,12 +93,12 @@ public final class CodigoIntermedio {
             return tabla(new String[]{"#","Operador","Arg1","Arg2","Resultado","Linea"},filas);
         }
         /** Tripletas presentadas como tabla alineada con columnas identificadas. */
-        public String tablaTripletas() { return tabla(new String[]{"#","Operador","Arg1","Arg2"},filasTripletas()); }
+        public String tablaTripletas() { return tabla(new String[]{"#","Operador","Arg1","Arg2","Linea"},filasTripletas()); }
         /** Tripletas indirectas con tabla de punteros y almacen de tripletas, ambos alineados. */
         public String tablaTripletasIndirectas() {
             List<String[]> punteros=new ArrayList<>();
             for(int k=0;k<instrucciones.size();k++)punteros.add(new String[]{"p"+k,"("+k+")"});
-            return "TABLA DE PUNTEROS (orden de ejecucion)\n"+tabla(new String[]{"Puntero","Tripleta"},punteros)+"\nALMACEN DE TRIPLETAS\n"+tablaTripletas();
+            return "TABLA DE PUNTEROS (orden estático; los saltos gobiernan el flujo)\n"+tabla(new String[]{"Puntero","Tripleta"},punteros)+"\nALMACEN DE TRIPLETAS\n"+tablaTripletas();
         }
         // ---- Render de tablas alineadas ----
         private static final int ANCHO_MAX=42;
@@ -125,19 +141,34 @@ public final class CodigoIntermedio {
         }
     }
     public static Resultado generar(Analizador.Informe informe) {
+        return generar(informe,false);
+    }
+    /** TAC de destino, incluyendo los reconocedores y sus datos estáticos. */
+    public static Resultado generar8086(Analizador.Informe informe) {
+        return generar(informe,true);
+    }
+    private static Resultado generar(Analizador.Informe informe,boolean destino8086) {
         if(!informe.lexicoCorrecto||!informe.sintaxisCorrecta||informe.semantico==null||!informe.semantico.correcto)
             throw new IllegalArgumentException("Corrige lexico, sintaxis y semantica antes de generar codigo intermedio.");
-        Generador g=new Generador();g.programa(new SintaxisSemantica(informe.tokens).programa());return new Resultado(g.codigo);
+        Generador g=new Generador();
+        if(destino8086&&informe.arbol.hijos.stream().anyMatch(n->n.clase.equals("modelo"))) {
+            g.formales=new Reconocimiento8086(g, informe);
+        }
+        g.programa(informe.arbol);return new Resultado(g.codigo);
     }
-    private static final class Generador {
+    static final class Generador {
         final List<Instruccion> codigo=new ArrayList<>();
         final Deque<Map<String,String>> ambitos=new ArrayDeque<>();
         final Deque<String[]> ciclos=new ArrayDeque<>();
         int temp,etiqueta,simbolo;
+        Reconocimiento8086 formales;
         Generador(){ambitos.push(new LinkedHashMap<>());}
         String tmp(){return "$t"+(++temp);}
         String label(){return "L"+(++etiqueta);}
-        void emit(String op,String a,String b,String r,SintaxisSemantica.Nodo n){codigo.add(new Instruccion(op,a,b,r,n.token.beginLine));}
+        void emit(String op,String a,String b,String r,SintaxisSemantica.Nodo n){
+            Token t=n.identificador!=null&&Set.of("DECLARE","CONST","PARAM_DEF").contains(op)?n.identificador:n.token;
+            codigo.add(new Instruccion(op,a,b,r,t.beginLine,t.beginColumn,n.inicio,n.fin));
+        }
         String calc(String op,String a,String b,SintaxisSemantica.Nodo n){String r=tmp();emit(op,a,b,r,n);return r;}
         String declarar(String n){String r=n+"$"+(++simbolo);ambitos.peek().put(n,r);return r;}
         String id(String n){for(Map<String,String> a:ambitos)if(a.containsKey(n))return a.get(n);return n;}
@@ -146,8 +177,10 @@ public final class CodigoIntermedio {
         void programa(SintaxisSemantica.Nodo n){
             emit("PROGRAM",n.nombre,"","",n);
             for(SintaxisSemantica.Nodo h:n.hijos)if(!h.clase.equals("funcion"))stmt(h);
+            if(formales!=null)formales.ejercicio(n);
             emit("HALT","","","",n);
             for(SintaxisSemantica.Nodo h:n.hijos)if(h.clase.equals("funcion"))stmt(h);
+            if(formales!=null)formales.rutinas();
         }
         void bloque(SintaxisSemantica.Nodo n){ambitos.push(new LinkedHashMap<>());for(SintaxisSemantica.Nodo h:n.hijos)stmt(h);ambitos.pop();}
         void stmt(SintaxisSemantica.Nodo n){
@@ -155,6 +188,19 @@ public final class CodigoIntermedio {
             switch(n.clase){
                 case "bloque":bloque(n);break;
                 case "declaracion": {
+                    if(formales!=null&&formales.alfabeto(n))break;
+                    if(n.tipo.nombre.equals("arreglo")&&!h.isEmpty()&&h.get(0).clase.equals("lista_literal")){
+                        List<String> valores=new ArrayList<>();
+                        for(SintaxisSemantica.Nodo e:h.get(0).hijos)valores.add(calc("COPY",expr(e),"",e));
+                        String d=declarar(n.nombre);
+                        emit(n.constante?"CONST":"DECLARE",d,n.tipo.toString(),"",n);
+                        emit("ARRAY_INIT",d,String.valueOf(valores.size()),"",n);
+                        for(int k=0;k<valores.size();k++){
+                            String ref=calc("REF",d,"",n), addr=calc("INDEX_ADDR",ref,String.valueOf(k),n);
+                            emit("STORE_INDEX",addr,valores.get(k),"",n);
+                        }
+                        break;
+                    }
                     String compacto=h.isEmpty()?null:literalConjunto(h.get(0));
                     String v=(h.isEmpty()||compacto!=null)?null:expr(h.get(0));
                     String d=declarar(n.nombre);
@@ -166,7 +212,7 @@ public final class CodigoIntermedio {
                 case "asignacion": {
                     SintaxisSemantica.Nodo iz=h.get(0);
                     if(iz.clase.equals("indice")){String a=calc("REF",expr(iz.hijos.get(0)),"",n),b=expr(iz.hijos.get(1));String addr=calc("INDEX_ADDR",a,b,n);emit("STORE_INDEX",addr,expr(h.get(1)),"",n);}
-                    else emit("COPY",expr(h.get(1)),"",id(iz.nombre),n);break;
+                    else {if(formales!=null)formales.usoNoEscalar(iz);emit("COPY",expr(h.get(1)),"",id(iz.nombre),n);}break;
                 }
                 case "llamada":expr(h.get(0));break;
                 case "si": {
@@ -177,6 +223,7 @@ public final class CodigoIntermedio {
                 }
                 case "repetir": {
                     String limite=calc("COPY",expr(h.get(0)),"",n),contador=tmp();emit("COPY","0","",contador,n);
+                    emit("CHECK_NONNEG",limite,"","",n);
                     String ini=label(),paso=label(),fin=label();marca(ini,n);emit("IF_FALSE",calc("<",contador,limite,n),"",fin,n);
                     ciclos.push(new String[]{fin,paso});bloque(h.get(1));ciclos.pop();marca(paso,n);emit("COPY",calc("+",contador,"1",n),"",contador,n);salto(ini,n);marca(fin,n);break;
                 }
@@ -204,10 +251,14 @@ public final class CodigoIntermedio {
         }
         String expr(SintaxisSemantica.Nodo n){
             List<SintaxisSemantica.Nodo> h=n.hijos;
+            if(formales!=null){String traducida=formales.expresion(n);if(traducida!=null)return traducida;}
             switch(n.clase){
                 case "id":return id(n.nombre);
                 case "literal":return n.token.image;
-                case "unaria":return calc("UNARY_"+n.nombre,expr(h.get(0)),"",n);
+                case "unaria":
+                    if(n.nombre.equals("-")&&h.get(0).clase.equals("literal")&&h.get(0).token.kind==KleiaConstants.NUM_ENTERO)
+                        return "-"+h.get(0).token.image;
+                    return calc("UNARY_"+n.nombre,expr(h.get(0)),"",n);
                 case "binaria":
                     if(n.nombre.equals("&&")||n.nombre.equals("||")){
                         String r=tmp(),otro=label(),fin=label();String a=expr(h.get(0));
@@ -235,7 +286,10 @@ public final class CodigoIntermedio {
                 case "conjunto_literal": {
                     if(n.nombre.equals("mapa")){
                         String r=calc("NEW_MAP","","",n);
-                        for(int k=0;k<h.size();k++){String a=expr(h.get(k));String par=calc("PAIR",a,expr(h.get(++k)),n);emit("INSERT",r,par,"",n);}
+                        for(int k=0;k<h.size();k++){
+                            String a=calc("COPY",expr(h.get(k)),"",h.get(k));
+                            String par=calc("PAIR",a,expr(h.get(++k)),n);emit("INSERT",r,par,"",n);
+                        }
                         return r;
                     }
                     String compacto=literalConjunto(n);
@@ -305,6 +359,7 @@ public final class CodigoIntermedio {
         }
         /** Declaracion de un modelo formal como un unico cuadruplo de creacion compacta. */
         void modelo(SintaxisSemantica.Nodo n){
+            if(formales!=null&&formales.modelo(n))return;
             SintaxisSemantica.Modelo m=n.modelo;String d=declarar(n.nombre);String tipo=n.tipo.nombre;String r;
             if(tipo.equals("er")) r=calc("CREAR_ER",patronTexto(m.patron),id(m.alfabeto.image),n);
             else if(tipo.equals("gramatica")) r=calc("CREAR_GRAMATICA",configGramatica(m),"",n);

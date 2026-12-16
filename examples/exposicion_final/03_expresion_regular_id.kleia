@@ -1,0 +1,34 @@
+// =========================================================================
+// EXPOSICION FINAL - EJERCICIO 3: EXPRESION REGULAR (Construccion Thompson)
+// Valida identificadores simples que inician con letra ('a' o 'b') seguida
+// de cero o mas letras o digitos ('a', 'b', '0', '1').
+// =========================================================================
+programa Expo03_ExpresionRegular {
+    constante alfabeto SigmaID = {'a', 'b', '0', '1'};
+
+    er Identificador {
+        alfabeto: SigmaID;
+        patron: ('a' | 'b') ('a' | 'b' | '0' | '1')*;
+    }
+
+    funcion clasificarLexema(cadena lexema, logico valido) -> entero {
+        si (valido) {
+            mostrar("  TOKEN ID VALIDO   -> \"" + lexema + "\" (longitud " + aCadena(longitud(lexema)) + ")");
+            retornar 1;
+        } sino {
+            mostrar("  LEXEMA INVALIDO   -> \"" + lexema + "\"");
+            retornar 0;
+        }
+    }
+
+    mostrar("=== EJERCICIO 3: EXPRESION REGULAR (Identificadores) ===");
+    entero validos = 0;
+
+    validos = validos + clasificarLexema("a",     coincideCon(Identificador, "a"));
+    validos = validos + clasificarLexema("ab10",  coincideCon(Identificador, "ab10"));
+    validos = validos + clasificarLexema("b01a",  coincideCon(Identificador, "b01a"));
+    validos = validos + clasificarLexema("1ab",   coincideCon(Identificador, "1ab"));
+    validos = validos + clasificarLexema("",      coincideCon(Identificador, ""));
+
+    mostrar("Identificadores reconocidos: " + aCadena(validos) + " de 5");
+}

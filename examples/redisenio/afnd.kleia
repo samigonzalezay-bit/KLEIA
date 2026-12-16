@@ -1,0 +1,11 @@
+programa AFNDVisual {
+    constante alfabeto Binario = {'0', '1'};
+    afnd Ramas {
+        alfabeto: Binario;
+        estados: {inicio0, rama, fin};
+        inicial: inicio0;
+        finales: {fin};
+        transiciones { inicio0 con epsilon -> {rama}; rama con '0' -> {rama, fin}; fin con epsilon -> {rama}; fin con '1' -> {fin}; }
+    }
+    explicar(evaluar(Ramas, "01"));
+}

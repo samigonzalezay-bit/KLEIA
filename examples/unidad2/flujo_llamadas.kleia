@@ -1,0 +1,6 @@
+programa Intermedio {
+    funcion doble(entero x) -> entero { retornar x * 2; }
+    entero n = leerEntero("n:");
+    si (n > 0 && n < 10) { mostrar(doble(n)); }
+    sino { mostrar(0); }
+}

@@ -1,0 +1,5 @@
+programa ExpresionRegularVisual {
+    constante alfabeto Binario = {'0', '1'};
+    er Patron { alfabeto: Binario; patron: ('0' | '1')* '1'; }
+    mostrar(coincideCon(Patron, "001"));
+}

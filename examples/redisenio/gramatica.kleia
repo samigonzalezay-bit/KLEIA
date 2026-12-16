@@ -1,0 +1,11 @@
+programa GramaticaVisual {
+    gramatica Balance {
+        terminales: {'0', '1'};
+        no_terminales: {S};
+        inicio: S;
+        producciones { S -> '0' S '1' | epsilon; }
+    }
+    mostrar(reconocerGramatica(Balance, "0011"));
+    mostrar(reconocerGramatica(Balance, "0101"));
+    mostrar(reconocerGramatica(Balance, ""));
+}

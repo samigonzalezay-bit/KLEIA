@@ -1,0 +1,14 @@
+programa GramaticaDOS {
+    gramatica Balance {
+        terminales: {'a', 'b'};
+        no_terminales: {S};
+        inicio: S;
+        producciones { S -> 'a' S 'b' | epsilon; }
+    }
+    cadena entrada = leer("Cadena:");
+    si (reconocerGramatica(Balance, entrada)) {
+        mostrar("ACEPTADA");
+    } sino {
+        mostrar("RECHAZADA");
+    }
+}

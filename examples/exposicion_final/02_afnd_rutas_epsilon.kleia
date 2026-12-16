@@ -1,0 +1,40 @@
+// =========================================================================
+// EXPOSICION FINAL - EJERCICIO 2: AFND (Automata Finito No Determinista)
+// Usa transicion epsilon y bifurcacion no determinista en 'a' para aceptar
+// cadenas de la forma a+ b+ (una o mas 'a' seguidas de una o mas 'b').
+// =========================================================================
+programa Expo02_AFND {
+    constante alfabeto Letras = {'a', 'b'};
+
+    // q0 pasa a q1 por epsilon; q1 con 'a' puede quedarse en q1 o avanzar a q2;
+    // q2 con 'b' puede quedarse en q2 o entrar al estado final qf.
+    afnd PatronAB {
+        alfabeto: Letras;
+        estados: {q0, q1, q2, qf};
+        inicial: q0;
+        finales: {qf};
+        transiciones {
+            q0 con epsilon -> {q1};
+            q1 con 'a' -> {q1, q2};
+            q2 con 'b' -> {q2, qf};
+        }
+    }
+
+    funcion probarAFND(cadena palabra, logico enAFND, logico enAFD) -> entero {
+        mostrar("  Cadena \"" + palabra + "\" -> AFND: " + aCadena(enAFND) + " | Determinizado: " + aCadena(enAFD));
+        si (enAFND) {
+            retornar 1;
+        }
+        retornar 0;
+    }
+
+    mostrar("=== EJERCICIO 2: AFND con Epsilon y Subconjuntos ===");
+    entero aceptadas = 0;
+
+    aceptadas = aceptadas + probarAFND("ab",    evaluar(PatronAB, "ab").aceptada,    evaluar(aAFD(PatronAB), "ab").aceptada);
+    aceptadas = aceptadas + probarAFND("aaabb", evaluar(PatronAB, "aaabb").aceptada, evaluar(aAFD(PatronAB), "aaabb").aceptada);
+    aceptadas = aceptadas + probarAFND("aaa",   evaluar(PatronAB, "aaa").aceptada,   evaluar(aAFD(PatronAB), "aaa").aceptada);
+    aceptadas = aceptadas + probarAFND("ba",    evaluar(PatronAB, "ba").aceptada,    evaluar(aAFD(PatronAB), "ba").aceptada);
+
+    mostrar("Total reconocidas por AFND y su AFD equivalente: " + aCadena(aceptadas) + " de 4");
+}
